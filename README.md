@@ -30,6 +30,8 @@ ICEdit is built on the [OMC](https://abracode.com) framework with an ActionUI de
 
 The center panel shows a composed layers preview rendered by `ictool` (from Icon Composer.app). The preview refreshes after every change.
 
+The **Look** picker above it draws the icon as macOS 26 or macOS 27 does. The look is a way of viewing the icon, not part of it: it is not saved in the `.icon`, and changing it does not mark the document as changed. An `ictool` from before macOS 27 has one look only, and the status line says so.
+
 If Icon Composer is not installed, the preview area says so - a **No Preview** notice explaining that editing still works and only the composed rendering is unavailable. The notice stays up until the tool is found, rather than being a status-line message that the next action overwrites.
 
 ICEdit looks for `ictool` in `/Applications/Icon Composer.app`, inside `Xcode.app`, and inside whatever Xcode `xcode-select -p` points at. `$ICEDIT_ICTOOL` names the tool outright and overrides the search. An override that points at nothing is honored as "not installed" rather than falling back to the search, since silently rendering with a different tool than the one asked for is the harder failure to notice.

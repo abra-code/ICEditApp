@@ -59,6 +59,11 @@
             "NAME": "ICEdit"
         },
         {
+            "COMMAND_ID": "ICEdit.look.changed",
+            "EXECUTION_MODE": "exe_script_file",
+            "NAME": "ICEdit"
+        },
+        {
             "COMMAND_ID": "ICEdit.settings.apply",
             "EXECUTION_MODE": "exe_script_file",
             "NAME": "ICEdit"

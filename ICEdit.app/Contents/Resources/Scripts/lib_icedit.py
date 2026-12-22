@@ -92,6 +92,7 @@ PB_SELECTED_TYPE = f"icedit_selected_type_{DOCUMENT_UUID}"    # TYPE_LAYER, TYPE
 PB_DIRTY = f"icedit_dirty_{DOCUMENT_UUID}"                    # "1" if working copy has unsaved changes
 PB_PREVIEW_BLOCKED = f"icedit_preview_blocked_{DOCUMENT_UUID}"  # "1" while the No Preview notice is up
 PB_ORIGINAL_HASH = f"icedit_original_hash_{DOCUMENT_UUID}"    # SHA-256 of original file's icon.json at load/save time
+PB_LOOK = f"icedit_look_{DOCUMENT_UUID}"                      # one of LOOKS; empty means DEFAULT_LOOK
 PB_CLOSE_AFTER_SAVE = f"icedit_close_after_save_{DOCUMENT_UUID}"  # "1" if save.as was triggered from window close
 
 # View IDs
@@ -100,6 +101,7 @@ ID_BTN_ADD = 101
 ID_BTN_REMOVE = 102
 ID_PREVIEW = 200
 ID_PREVIEW_NOTICE = 201     # shown only when Icon Composer is absent
+ID_LOOK = 202
 ID_STATUS = 399
 ID_BG_FILL = 301
 ID_BG_COLOR1 = 302          # HStack wrapper (show/hide)
@@ -137,6 +139,11 @@ ID_GROUP_SHIFT_Y = 342
 ID_GROUP_TRANSLUCENCY = 330
 ID_GROUP_SHADOW = 331
 ID_GROUP_SHADOW_OPACITY = 332
+
+# The looks the preview can be drawn in: Icon Composer's design generations, by the
+# value its ictool takes for --design-generation. They are also the picker's tags.
+LOOKS = ("26", "27")
+DEFAULT_LOOK = "27"
 
 # Pane container IDs
 ID_BG_PANE = 500
@@ -304,6 +311,17 @@ def get_selected_type():
     return pb_get(PB_SELECTED_TYPE)
 
 
+def get_look():
+    """Get the look the preview is drawn in."""
+    look = pb_get(PB_LOOK)
+    return look if look in LOOKS else DEFAULT_LOOK
+
+
+def set_look(look):
+    """Remember the look for this document window. Not saved in the icon."""
+    pb_set(PB_LOOK, look)
+
+
 def is_group_selected():
     """Check if the currently selected row is a group."""
     return get_selected_type() == TYPE_GROUP
@@ -419,8 +437,37 @@ def recheck_preview(icon_path, target_uuid=None):
     return render_preview(icon_path, target_uuid=target_uuid)
 
 
+def run_ictool(icon_path, png_path, platform, look):
+    """Render the icon with ictool in one look. Returns (completed process, whether
+    the look was used).
+
+    An ictool from before macOS 27 does not know --design-generation and has one
+    look only. It is asked again without the option, so the preview still shows
+    something; when that fails too, the first error is the one worth reporting."""
+    command = [
+        ICTOOL, icon_path,
+        "--export-image",
+        "--output-file", png_path,
+        "--platform", platform,
+        "--rendition", "Default",
+        "--width", "1024",
+        "--height", "1024",
+        "--scale", "1"
+    ]
+    result = subprocess.run(command + ["--design-generation", look],
+                            capture_output=True, text=True)
+    if result.returncode == 0:
+        return result, True
+    plain = subprocess.run(command, capture_output=True, text=True)
+    if plain.returncode == 0:
+        return plain, False
+    return result, False
+
+
 def render_preview(icon_path, platform="macOS", target_uuid=None):
-    """Render the icon to PNG using ictool and update the preview image."""
+    """Render the icon in the window's look and update the preview image."""
+    look = get_look()
+
     # `not ICTOOL` first, and not merely for brevity: find_icon_composer returns
     # None when nothing was found, and os.path.isfile(None) raises TypeError
     # rather than answering False - it catches OSError and ValueError, not that.
@@ -449,16 +496,7 @@ def render_preview(icon_path, platform="macOS", target_uuid=None):
     png_path = f"{SCRATCH_DIR}/icedit_preview_{uuid}_{new_slot}.png"
     old_path = f"{SCRATCH_DIR}/icedit_preview_{uuid}_{cur_slot}.png"
 
-    result = subprocess.run([
-        ICTOOL, icon_path,
-        "--export-image",
-        "--output-file", png_path,
-        "--platform", platform,
-        "--rendition", "Default",
-        "--width", "1024",
-        "--height", "1024",
-        "--scale", "1"
-    ], capture_output=True, text=True)
+    result, look_used = run_ictool(icon_path, png_path, platform, look)
 
     if result.returncode != 0:
         err = (result.stderr.strip() or result.stdout.strip())
@@ -467,7 +505,15 @@ def render_preview(icon_path, platform="macOS", target_uuid=None):
         return None
 
     if os.path.isfile(png_path):
+        if get_look() != look:
+            # Another look was chosen while ictool drew. The handler that chose it
+            # draws that one, and this picture, often landing after it, would
+            # replace it with the old look. The file is left for the next render.
+            return None
         set_value(ID_PREVIEW, png_path, target=target_uuid)
+        if not look_used:
+            set_status(f"This Icon Composer cannot draw the {look} look - showing its own",
+                       target=target_uuid)
         pb_set(slot_key, str(new_slot))
         # Remove the previous preview file
         try:
@@ -749,5 +795,6 @@ def cleanup_state():
     pb_set(PB_SELECTED_TYPE, "")
     pb_set(PB_DIRTY, "")
     pb_set(PB_ORIGINAL_HASH, "")
+    pb_set(PB_LOOK, "")
     pb_set(f"icedit_preview_slot_{WINDOW_UUID}", "")
     pb_set(PB_CLOSE_AFTER_SAVE, "")

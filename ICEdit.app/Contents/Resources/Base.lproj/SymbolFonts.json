@@ -110,6 +110,7 @@
           "type": "Image",
           "id": 10,
           "properties": {
+            "resizable": true,
             "contentMode": "fit",
             "systemName": "",
             "frame": {

@@ -34,6 +34,8 @@ else:
     pb_set(PB_ICON_PATH, work_icon)
     log(f"New icon: {work_icon}")
 
+set_value(ID_LOOK, get_look())
+
 icon_data = load_icon_json(work_icon)
 if icon_data:
     log(f"icon.json loaded, keys: {list(icon_data.keys())}")

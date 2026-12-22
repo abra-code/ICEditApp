@@ -156,6 +156,22 @@
             }
           },
           "children": [
+            {
+              "type": "Picker",
+              "id": 202,
+              "properties": {
+                "title": "Look",
+                "options": [
+                  { "title": "26", "tag": "26" },
+                  { "title": "27", "tag": "27" }
+                ],
+                "pickerStyle": "segmented",
+                "frame": { "maxWidth": 240.0 },
+                "padding": { "top": 12.0 },
+                "help": "Draw the preview as macOS 26 or macOS 27 does",
+                "actionID": "ICEdit.look.changed"
+              }
+            },
             { "type": "Spacer" },
             {
               "type": "ZStack",
@@ -165,6 +181,7 @@
                   "id": 200,
                   "properties": {
                     "resourceName": "Blank.png",
+                    "resizable": true,
                     "contentMode": "fit",
                     "frame": { "maxWidth": 512.0, "maxHeight": 512.0 },
                     "padding": "default"

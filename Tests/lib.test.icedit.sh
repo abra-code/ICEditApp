@@ -420,7 +420,7 @@ reset_document() {
     /bin/rm -rf "$(work_dir)"
     /bin/rm -f "$(preview_png 0)" "$(preview_png 1)"
     for state_key in icon_path original_path selected_layer selected_type \
-        dirty original_hash close_after_save; do
+        dirty original_hash close_after_save look; do
         pb_set "$state_key" ""
     done
     printf '' | "$OMC_OMC_SUPPORT_PATH/pasteboard" \

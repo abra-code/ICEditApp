@@ -2,7 +2,7 @@
 # update_icedit.sh
 # Build and assemble the app-specific helper payload inside ICEdit.app - everything under
 # Contents/Helpers, plus the Material Symbols resources that are too large to commit.
-# AppletBuilder supplies the OMC engine side (Contents/MacOS, Contents/Frameworks/Abracode.framework,
+# AppletBuilder supplies the OMC engine side (Contents/MacOS, Contents/Frameworks/Command.framework,
 # Contents/Library/Python); this script owns everything beyond it.
 #
 # Steps: (1) deploy the icedit CLI, its icon_editor package and its templates to Contents/Helpers/icedit/,

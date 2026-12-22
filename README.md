@@ -208,7 +208,7 @@ A fresh checkout does not contain a runnable app. Two scripts fill it in:
 
 | Script | Provides |
 |---|---|
-| AppletBuilder (from [OMC](https://abracode.com)) | The OMC engine: `Contents/MacOS`, `Contents/Frameworks/Abracode.framework`, `Contents/Library/Python` |
+| AppletBuilder (from [OMC](https://abracode.com)) | The OMC engine: `Contents/MacOS`, `Contents/Frameworks/Command.framework`, `Contents/Library/Python` |
 | `./update_icedit.sh` | Everything app-specific: `Contents/Helpers` and the Material Symbols resources |
 
 `update_icedit.sh` expects the [icedit](https://github.com/abra-code/icedit) and [glyphsvg](https://github.com/abra-code/glyphsvg) repositories checked out beside this one, and offers to clone them if they are missing (interactive runs only - without a terminal it fails with instructions instead). It deploys the `icedit` CLI, builds `glyphsvg` from source (universal arm64 + x86_64), regenerates the SF Symbols map (`sfmap.plist` and the sorted `names.txt`), provisions the Material Symbols font and metadata, verifies the whole payload by running each deployed helper, and only then code-signs the bundle with `codesign_applet.sh`.

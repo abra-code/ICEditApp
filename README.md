@@ -19,7 +19,7 @@ ICEdit is built on the [OMC](https://abracode.com) framework with an ActionUI de
 
 | Requirement | Notes |
 |---|---|
-| macOS 14.6+ | Sonoma minimum |
+| macOS 14.6+ | Sonoma minimum. For Linux see [ICEdit on Linux](#icedit-on-linux). |
 | Icon Composer | Optional — required for icon preview rendering. Install with Xcode or from [Apple website](https://developer.apple.com/icon-composer/). |
 | SF Symbols | Optional - installs latest SF Symbols fonts. Download from [Apple website](https://developer.apple.com/sf-symbols/) |
 | Xcode | Required for **Export** and **Install in App** — provides `actool` for compiling `.icon` to `Assets.car` and `.icns`. |
@@ -144,6 +144,14 @@ The background settings are kept in the icon as `linux.json`. **Icon Composer re
 
 ---
 
+## ICEdit on Linux
+
+On Linux ICEdit has the Linux look only. It opens, edits and saves the same `.icon` files, and exports and installs the SVG. Icon Composer, Xcode and SF Symbols are Apple's, so what needs them is left out: the 26 and 27 looks, **Export Assets & icns**, **Install in App**, **Open in Icon Composer** and the SF Symbols picker. Settings that only Apple's looks draw, such as Glass and Shadow, are not shown and stay in the icon as they were.
+
+A `.icon` and an app are plain folders on Linux, so **Open** and **Install Linux Icon in App** ask for a folder.
+
+---
+
 ## Export
 
 **File > Export...** compiles the current icon using `actool` and writes the output to a folder you choose.
@@ -230,6 +238,18 @@ Note that a normal run rewrites git-tracked files: `Contents/Helpers/glyphsvg/na
 `thin_icedit.sh` is separate and not run by `update_icedit.sh`. It thins the AppletBuilder-provided Python runtime rather than this script's payload, and it has its own two-phase `plan` / `apply` protocol with a committed plan file. The two do connect in one place: the plan is derived from ICEdit's own imports, and the analyzer treats `Contents/Helpers/icedit/icedit` as an entry point and reads the `icon_editor` package beside it. If an `icedit` update pulls in a module the old package did not use, re-run `./thin_icedit.sh plan` before the next `apply`.
 
 The test suite in `Tests/` covers the deployed payload from the app's side - the SF Symbols and Material Symbols pickers both assert their data is installed. Run it with `appletbuilder test ICEdit.app`.
+
+### Linux
+
+A fresh checkout is filled in by a different script, then by the Linux AppletBuilder of Command Workshop 6. It needs Python 3.11 or newer and the `glyphsvg` repository beside this one:
+
+```bash
+Distribution/update_linux_helpers.py ICEdit.app
+appletbuilder build ICEdit.app
+appletbuilder test ICEdit.app
+```
+
+The script puts in the Python version of `glyphsvg`, the Material Symbols and Symbol Fonts resources, and [fontTools](https://github.com/fonttools/fonttools), downloaded from PyPI and checked against a pinned SHA-256. Before it changes the app, it draws one symbol of Material Symbols and one of each set with them. It removes the SF Symbols data, so use it on a checkout or a copy made for Linux; it refuses an app that has the Mac engine.
 
 ---
 

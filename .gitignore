@@ -5,6 +5,7 @@ ICEdit.app/Contents/MacOS
 ICEdit.app/Contents/_CodeSignature
 ICEdit.app/Contents/Resources/Scripts/__pycache__
 ICEdit.app/Contents/Helpers/glyphsvg/glyphsvg
+ICEdit.app/Contents/Helpers/glyphsvg/glyphsvg.py
 ICEdit.app/Contents/Helpers/glyphsvg/material
 ICEdit.app/Contents/Helpers/glyphsvg/sets
 Private

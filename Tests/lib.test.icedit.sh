@@ -28,6 +28,19 @@ TEST_HELPERS="$OMCTEST_TESTS/helpers"
     exit 1
 }
 
+# --- Two systems -----------------------------------------------------------------
+#
+# On Linux ICEdit has the Linux look only: no Icon Composer, no actool, no SF Symbols,
+# and a window without the settings that only Apple's looks draw.
+on_apple() { [ "$(/usr/bin/uname -s)" = Darwin ]; }
+
+# A check on a control or a program that only macOS has.
+apple_check() {
+    if on_apple; then
+        check "$@"
+    fi
+}
+
 # --- Where the applet keeps things --------------------------------------------
 
 # lib_icedit.py: DOCUMENT_UUID = PARENT_UUID or WINDOW_UUID. The symbol pickers
@@ -170,7 +183,7 @@ make_sample_icon() { # [name, default Sample.icon] -> prints the icon path
     # rebuilt for nearly every section, and thirty identical precondition lines
     # would bury the sections that actually say something.
     [ -n "$ICEDIT_FIXTURE_PRECONDITION_CHECKED" ] || {
-        check "fixture precondition: Icon Composer is installed" "yes" \
+        apple_check "fixture precondition: Icon Composer is installed" "yes" \
             "$(icedit_is 'ICTOOL is not None')"
         ICEDIT_FIXTURE_PRECONDITION_CHECKED=1
     }
@@ -480,6 +493,10 @@ omctest_import_view_ids() { # <script ...>
 omctest_import_view_ids \
     "$OMC_APP_BUNDLE_PATH/Contents/Resources/Scripts/lib_icedit.py"
 
+# The pane Background shows in the look a document opens in.
+FIRST_BG_PANE="$ID_BG_PANE"
+on_apple || FIRST_BG_PANE="$ID_LINUX_PANE"
+
 # Fail once, here, and name every id and symbol the suite drives rather than a
 # sample of them: one that went missing from the app is exactly the case this is
 # for.
@@ -493,7 +510,7 @@ for omctest_required_id in ID_LAYER_LIST ID_BTN_ADD ID_BTN_REMOVE ID_PREVIEW \
     ID_GROUP_OPACITY ID_GROUP_BLEND ID_GROUP_BLUR ID_GROUP_LIGHTING \
     ID_GROUP_SPECULAR ID_GROUP_VISIBLE ID_GROUP_SCALE ID_GROUP_SHIFT_X \
     ID_GROUP_SHIFT_Y ID_GROUP_TRANSLUCENCY ID_GROUP_SHADOW \
-    ID_GROUP_SHADOW_OPACITY ID_BG_PANE ID_LAYER_PANE ID_GROUP_PANE \
+    ID_GROUP_SHADOW_OPACITY ID_BG_PANE ID_LINUX_PANE ID_LAYER_PANE ID_GROUP_PANE \
     TYPE_LAYER TYPE_GROUP TYPE_BG VIS_ON VIS_OFF; do
     eval "omctest_required_value=\$$omctest_required_id"
     [ -n "$omctest_required_value" ] || {

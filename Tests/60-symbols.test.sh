@@ -37,6 +37,8 @@ check_status "the script resolved and ran"    0
 omc_run ICEdit.materialsymbols
 check_status "and so did the other one"       0
 
+if on_apple; then # the sections below need what only macOS has
+
 section "2. the SF Symbols picker fills its list"
 open_sample > /dev/null
 document="$OMC_ACTIONUI_WINDOW_UUID"
@@ -169,6 +171,8 @@ pick_symbol ICEdit.sfsymbols.add "star.fill"
 check_status "no open document is not an error" 0
 check "and it says so"                        "No icon open in ICEdit" "$(ui_value $PICK_STATUS)"
 omc_leave_sheet
+
+fi
 
 section "9. the Material Symbols picker fills its list"
 # The font and its metadata are provisioned by update_icedit.sh and are

@@ -179,7 +179,7 @@ check "and it is the one that was added"      "1"           "$(icon_layers "$(wo
 check "the table was rebuilt"                 "5"           "$(ui_row_count $ID_LAYER_LIST)"
 check "the document is clean"                 ""            "$(dirty)"
 check "the selection was dropped"             ""            "$(selected_layer)"
-check "the background pane came forward"      "1"           "$(ui_visible $ID_BG_PANE)"
+check "the background pane came forward"      "1"           "$(ui_visible $FIRST_BG_PANE)"
 check "and the layer pane went away"          "0"           "$(ui_visible $ID_LAYER_PANE)"
 check "the status line explains itself"       "Reloaded (changed externally)" "$(ui_value $ID_STATUS)"
 # Re-fingerprinted, or every later activation would reload the same change over

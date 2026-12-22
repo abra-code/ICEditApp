@@ -24,6 +24,9 @@ is_bg = is_bg_selected()
 is_group = is_group_selected()
 log(f"layer_name={layer_name}, is_bg={is_bg}, is_group={is_group}")
 
+# On Linux the window has no controls for Apple's rendering. A missing control reads as
+# empty, so those settings are skipped there and stay as the icon has them.
+
 # --- Background fill ---
 if is_bg:
     bg_fill_type = get_env_value(ID_BG_FILL)
@@ -160,21 +163,22 @@ if layer_name and not is_bg and not is_group:
                        "--group", str(gi))
             changed = True
 
-        # Glass
-        glass_val = get_env_value(ID_LAYER_GLASS)
-        log(f"Glass: env='{glass_val}' layer.glass={layer.get('glass', False)}")
-        glass = glass_val.lower() in ("true", "1", "yes")
-        if glass != layer.get("glass", True):
-            run_icedit("set_glass", icon_path, str(li), "true" if glass else "false",
-                       "--group", str(gi))
-            changed = True
+        if not ON_LINUX:
+            # Glass
+            glass_val = get_env_value(ID_LAYER_GLASS)
+            log(f"Glass: env='{glass_val}' layer.glass={layer.get('glass', False)}")
+            glass = glass_val.lower() in ("true", "1", "yes")
+            if glass != layer.get("glass", True):
+                run_icedit("set_glass", icon_path, str(li), "true" if glass else "false",
+                           "--group", str(gi))
+                changed = True
 
-        # Blend mode
-        blend = get_env_value(ID_LAYER_BLEND) or "normal"
-        old_blend = layer.get("blend-mode", "normal")
-        if blend != old_blend:
-            run_icedit("set_blend", icon_path, str(li), blend, "--group", str(gi))
-            changed = True
+            # Blend mode
+            blend = get_env_value(ID_LAYER_BLEND) or "normal"
+            old_blend = layer.get("blend-mode", "normal")
+            if blend != old_blend:
+                run_icedit("set_blend", icon_path, str(li), blend, "--group", str(gi))
+                changed = True
 
 # --- Group settings ---
 if is_group:
@@ -204,81 +208,82 @@ if is_group:
             run_icedit("set_group_opacity", icon_path, gi, opacity)
             changed = True
 
-        # Blend mode
-        blend = get_env_value(ID_GROUP_BLEND) or "normal"
-        old_blend = group.get("blend-mode", "normal")
-        if blend != old_blend:
-            run_icedit("set_group_blend", icon_path, gi, blend)
-            changed = True
+        if not ON_LINUX:
+            # Blend mode
+            blend = get_env_value(ID_GROUP_BLEND) or "normal"
+            old_blend = group.get("blend-mode", "normal")
+            if blend != old_blend:
+                run_icedit("set_group_blend", icon_path, gi, blend)
+                changed = True
 
-        # Blur
-        try:
-            blur = float(get_env_value(ID_GROUP_BLUR) or "0.0")
-            blur = max(0.0, min(1.0, blur))
-        except ValueError:
-            blur = 0.0
-        if blur != group.get("blur-material", 0.0):
-            run_icedit("set_group_blur", icon_path, gi, blur)
-            changed = True
+            # Blur
+            try:
+                blur = float(get_env_value(ID_GROUP_BLUR) or "0.0")
+                blur = max(0.0, min(1.0, blur))
+            except ValueError:
+                blur = 0.0
+            if blur != group.get("blur-material", 0.0):
+                run_icedit("set_group_blur", icon_path, gi, blur)
+                changed = True
 
-        # Lighting — default is "individual" when absent
-        lighting = get_env_value(ID_GROUP_LIGHTING) or "individual"
-        old_lighting = group.get("lighting", "individual")
-        if lighting != old_lighting:
-            run_icedit("set_group_lighting", icon_path, gi, lighting)
-            changed = True
+            # Lighting — default is "individual" when absent
+            lighting = get_env_value(ID_GROUP_LIGHTING) or "individual"
+            old_lighting = group.get("lighting", "individual")
+            if lighting != old_lighting:
+                run_icedit("set_group_lighting", icon_path, gi, lighting)
+                changed = True
 
-        # Specular
-        specular_val = get_env_value(ID_GROUP_SPECULAR)
-        specular = specular_val.lower() in ("true", "1", "yes")
-        if specular != group.get("specular", True):
-            run_icedit("set_group_specular", icon_path, gi,
-                       "true" if specular else "false")
-            changed = True
+            # Specular
+            specular_val = get_env_value(ID_GROUP_SPECULAR)
+            specular = specular_val.lower() in ("true", "1", "yes")
+            if specular != group.get("specular", True):
+                run_icedit("set_group_specular", icon_path, gi,
+                           "true" if specular else "false")
+                changed = True
 
-        # Translucency
-        try:
-            translucency_val = float(get_env_value(ID_GROUP_TRANSLUCENCY) or "1.0")
-            translucency_val = max(0.0, min(1.0, translucency_val))
-        except ValueError:
-            translucency_val = 1.0
+            # Translucency
+            try:
+                translucency_val = float(get_env_value(ID_GROUP_TRANSLUCENCY) or "1.0")
+                translucency_val = max(0.0, min(1.0, translucency_val))
+            except ValueError:
+                translucency_val = 1.0
 
-        current_translucency = group.get("translucency", {})
-        current_value = current_translucency.get("value", 1.0) if current_translucency.get("enabled") else 1.0
+            current_translucency = group.get("translucency", {})
+            current_value = current_translucency.get("value", 1.0) if current_translucency.get("enabled") else 1.0
 
-        if translucency_val != current_value:
-            run_icedit("change_translucency", icon_path, gi, translucency_val)
-            changed = True
+            if translucency_val != current_value:
+                run_icedit("change_translucency", icon_path, gi, translucency_val)
+                changed = True
 
-        # Shadow
-        shadow_kind = get_env_value(ID_GROUP_SHADOW)
-        try:
-            shadow_opacity = float(get_env_value(ID_GROUP_SHADOW_OPACITY) or "0.5")
-            shadow_opacity = max(0.0, min(1.0, shadow_opacity))
-        except ValueError:
-            shadow_opacity = 0.5
-        log(f"Shadow values: kind={shadow_kind}, opacity={shadow_opacity}")
+            # Shadow
+            shadow_kind = get_env_value(ID_GROUP_SHADOW)
+            try:
+                shadow_opacity = float(get_env_value(ID_GROUP_SHADOW_OPACITY) or "0.5")
+                shadow_opacity = max(0.0, min(1.0, shadow_opacity))
+            except ValueError:
+                shadow_opacity = 0.5
+            log(f"Shadow values: kind={shadow_kind}, opacity={shadow_opacity}")
 
-        # Compared field by field against the same defaults the pane shows for
-        # a group with no shadow key, the way translucency is compared above.
-        # Comparing the two dicts whole meant a group without a shadow could
-        # never match, because {} is not {"kind": "none", "opacity": 0.5} - and
-        # those two values are the pane's OWN defaults, pushed into the
-        # controls by ICEdit.layer.select and handed straight back here. So
-        # every Apply on an untouched group wrote a shadow and dirtied the
-        # document.
-        # "or {}" and the type test rather than a plain default: a hand-edited
-        # icon.json can carry a null or a bare string here, and .get on either
-        # raises. The whole-dict compare this replaced merely came out unequal.
-        old_shadow = group.get("shadow") or {}
-        if not isinstance(old_shadow, dict):
-            old_shadow = {}
-        old_shadow_kind = old_shadow.get("kind", "none")
-        old_shadow_opacity = old_shadow.get("opacity", 0.5)
+            # Compared field by field against the same defaults the pane shows for
+            # a group with no shadow key, the way translucency is compared above.
+            # Comparing the two dicts whole meant a group without a shadow could
+            # never match, because {} is not {"kind": "none", "opacity": 0.5} - and
+            # those two values are the pane's OWN defaults, pushed into the
+            # controls by ICEdit.layer.select and handed straight back here. So
+            # every Apply on an untouched group wrote a shadow and dirtied the
+            # document.
+            # "or {}" and the type test rather than a plain default: a hand-edited
+            # icon.json can carry a null or a bare string here, and .get on either
+            # raises. The whole-dict compare this replaced merely came out unequal.
+            old_shadow = group.get("shadow") or {}
+            if not isinstance(old_shadow, dict):
+                old_shadow = {}
+            old_shadow_kind = old_shadow.get("kind", "none")
+            old_shadow_opacity = old_shadow.get("opacity", 0.5)
 
-        if shadow_kind != old_shadow_kind or shadow_opacity != old_shadow_opacity:
-            run_icedit("set_shadow", icon_path, gi, shadow_kind, shadow_opacity)
-            changed = True
+            if shadow_kind != old_shadow_kind or shadow_opacity != old_shadow_opacity:
+                run_icedit("set_shadow", icon_path, gi, shadow_kind, shadow_opacity)
+                changed = True
 
         # Visibility (group uses hidden-specializations)
         visible_val = get_env_value(ID_GROUP_VISIBLE)

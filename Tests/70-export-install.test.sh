@@ -25,6 +25,13 @@
 . "${OMCTEST_LIB:?set OMCTEST_LIB, or run via: appletbuilder test}"
 . "$OMCTEST_TESTS/lib.test.icedit.sh"
 
+if ! on_apple; then
+    section "on Linux nothing is compiled for macOS"
+    check "actool is not looked for"        "yes"           "$(icedit_is 'ACTOOL is None')"
+    omctest_end
+    exit
+fi
+
 # A minimal but genuine .app: the two directories install.py checks for, an
 # Info.plist plutil can rewrite, and a real executable so the bundle is not a
 # shape no installer would ever meet.

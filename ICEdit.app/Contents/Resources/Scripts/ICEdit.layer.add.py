@@ -25,7 +25,7 @@ cmd = "add_svg" if ext == ".svg" else "add_image"
 
 result = run_icedit(cmd, icon_path, file_path, "--auto-scale")
 if result.returncode != 0:
-    set_status(f"Add layer failed: {result.stderr.strip()[:80]}")
+    set_status("Add layer failed: " + command_error(result, "the file could not be added"))
     sys.exit(1)
 
 # Extract layer name from output (e.g. "Added SVG layer 'name' to ...")

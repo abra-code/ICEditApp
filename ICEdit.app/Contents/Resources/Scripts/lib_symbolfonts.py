@@ -16,10 +16,8 @@ import re
 import subprocess
 
 from lib_glyphsearch import filter_names  # noqa: F401 - re-exported for handlers
+from lib_glyphsvg import GLYPHSVG, GLYPHSVG_COMMAND, GLYPHSVG_DIR
 
-APP_BUNDLE = os.environ.get("OMC_APP_BUNDLE_PATH", "")
-GLYPHSVG_DIR = os.path.join(APP_BUNDLE, "Contents/Helpers/glyphsvg")
-GLYPHSVG = os.path.join(GLYPHSVG_DIR, "glyphsvg")
 SETS_DIR = os.path.join(GLYPHSVG_DIR, "sets")
 
 # Rendered at a fixed large size and scaled down by the icon compositor, the
@@ -32,7 +30,7 @@ def _run_glyphsvg(args):
     if not os.path.isfile(GLYPHSVG):
         return 127, "", "glyphsvg helper is missing from the app bundle"
     try:
-        result = subprocess.run([GLYPHSVG] + args, capture_output=True, text=True)
+        result = subprocess.run(GLYPHSVG_COMMAND + args, capture_output=True, text=True)
     except OSError as exc:
         return 127, "", str(exc)
     return result.returncode, result.stdout, result.stderr

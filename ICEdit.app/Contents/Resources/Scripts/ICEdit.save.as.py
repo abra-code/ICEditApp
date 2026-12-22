@@ -24,7 +24,25 @@ if not dest_path:
         set_status("Save cancelled")
     sys.exit(0)
 
-dest = save_icon_to(dest_path)
+dest_path, replaces = save_destination(dest_path)
+replace = True
+if replaces:
+    r = subprocess.run([
+        ALERT_TOOL,
+        "--level", "caution",
+        "--title", "Replace Existing Icon?",
+        "--ok", "Replace",
+        "--cancel", "Cancel",
+        f"\"{os.path.basename(dest_path)}\" already exists and will be replaced."
+    ], capture_output=False)
+    replace = r.returncode == 0
+    if not replace and not closing:
+        set_status("Save canceled")
+        sys.exit(0)
+
+# A closing window cannot ask again: declining is handled below as a save that did not
+# happen, which keeps the changes.
+dest = save_icon_to(dest_path) if replace else None
 if dest:
     if closing:
         cleanup_state()
@@ -33,9 +51,12 @@ if dest:
         pb_set(PB_ORIGINAL_ICON_PATH, dest)
         mark_clean()
         store_original_hash()
-        subprocess.run([DIALOG_TOOL, WINDOW_UUID, "omc_window", "omc_invoke",
-                        "setTitleWithRepresentedFilename:", dest],
-                       capture_output=True)
+        if ON_LINUX:
+            set_window_title(os.path.basename(dest))
+        else:
+            subprocess.run([DIALOG_TOOL, WINDOW_UUID, "omc_window", "omc_invoke",
+                            "setTitleWithRepresentedFilename:", dest],
+                           capture_output=True)
         set_status(f"Saved {os.path.basename(dest)}")
 else:
     if closing:

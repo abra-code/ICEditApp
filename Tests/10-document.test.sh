@@ -147,7 +147,7 @@ check "and it was fingerprinted"            "yes"           "$([ -n "$(original_
 check "the status line names the file"      "Saved Chosen.icon" "$(ui_value $ID_STATUS)"
 # setTitleWithRepresentedFilename: is journaled but not replayed into the
 # virtual window, so it is asserted through the journal rather than ui_title.
-check "the window got the represented file" "1" "$(ui_calls 'omc_invoke.setTitleWithRepresentedFilename:')"
+apple_check "the window got the represented file" "1" "$(ui_calls 'omc_invoke.setTitleWithRepresentedFilename:')"
 
 section "9. Save As supplies the .icon extension when the user does not"
 reset_document
@@ -158,6 +158,43 @@ omc_run ICEdit.save.as
 check_absent "nothing was written bare"     "$OMCTEST_WORK/NoExtension"
 check_exists "the extension was added"      "$OMCTEST_WORK/NoExtension.icon/icon.json"
 check "and the full path was adopted"       "$OMCTEST_WORK/NoExtension.icon" "$(original)"
+
+section "9b. Save As asks before it replaces an icon the panel did not ask about"
+# Where a .icon is a plain folder the panel goes into it, so the path is inside the icon;
+# and the panel never asks about an extension that is added later.
+taken="$(make_sample_icon Taken.icon)"
+for chosen in "$taken/Untitled" "$taken/Assets/Untitled.icon" "$OMCTEST_WORK/Taken"; do
+    reset_document
+    omc_object ""
+    omc_run ICEdit.main
+    omc_dialog_answer save_as "$chosen"
+    alert_answer 1
+    omc_run ICEdit.save.as
+    check_status "declining is not a failure" 0
+    check "it was asked"                    "1"             "$(alerts_count)"
+    check "the icon there is as it was"     "2"             "$(icon_layer_count "$taken")"
+    check "the document has no file yet"    ""              "$(original)"
+done
+# The answer to a panel is good for one command.
+omc_dialog_answer save_as "$OMCTEST_WORK/Taken"
+alert_answer 0
+omc_run ICEdit.save.as
+check "Replace replaces it"                 "0"             "$(icon_layer_count "$taken")"
+check "and adopts it"                       "$taken"        "$(original)"
+check "nothing was saved inside it"         "icon.json"     "$(/bin/ls "$taken" | /usr/bin/grep -v '^Assets$')"
+
+section "9c. declining to replace while closing keeps the changes"
+taken="$(make_sample_icon Taken.icon)"
+reset_document
+omc_object ""
+omc_run ICEdit.main
+kept="$(work_icon)"
+pb_set close_after_save 1
+omc_dialog_answer save_as "$OMCTEST_WORK/Taken"
+alert_answer 1
+omc_run ICEdit.save.as
+check "the icon there is as it was"         "2"             "$(icon_layer_count "$taken")"
+check_exists "the working copy is kept"     "$kept/icon.json"
 
 section "10. a canceled Save As leaves the document alone"
 open_sample > /dev/null
@@ -200,14 +237,23 @@ section "12. ICEdit.open shows the background pane, which ICEdit.main does not"
 # with the inspector filled in and the same document reached at launch opens
 # with it blank. Whichever way that is settled, one of these two checks has to
 # be revisited, which is the point of asserting both.
-check "Open reveals the background pane"    "1"             "$(ui_visible $ID_BG_PANE)"
-check "with the fill read out"              "auto-gradient" "$(ui_value $ID_BG_FILL)"
+check "Open reveals the background pane"    "1"             "$(ui_visible $FIRST_BG_PANE)"
+apple_check "with the fill read out"              "auto-gradient" "$(ui_value $ID_BG_FILL)"
 check "and the layer pane hidden"           "0"             "$(ui_visible $ID_LAYER_PANE)"
 check "and no selection carried over"       ""              "$(selected_layer)"
 reset_document
 omc_object "$second"
 omc_run ICEdit.main
-check "but launch leaves the pane untouched" ""             "$(ui_visible $ID_BG_PANE)"
+check "but launch leaves the pane untouched" ""             "$(ui_visible $FIRST_BG_PANE)"
+
+section "12b. an icon chosen as a folder opens"
+reset_document
+omc_object ""
+omc_run ICEdit.main
+omc_dialog_answer choose_folder "$second"
+omc_run ICEdit.open.folder
+check_status "the handler succeeded"        0
+check "it is the document"                  "$second"       "$(original)"
 
 section "13. ICEdit.open refuses an object that is not a .icon"
 first="$(open_sample First.icon)"
@@ -409,6 +455,8 @@ check_status "a parseable one opens"        0
 check "and reports itself"                  "Loaded Malformed.icon" "$(ui_value $ID_STATUS)"
 check "with its background row"             "1"             "$(ui_row_count $ID_LAYER_LIST)"
 
+if on_apple; then # the sections below need what only macOS has
+
 section "17. without Icon Composer the preview says so instead of dying"
 # The branch this covers was unreachable until ICEDIT_ICTOOL existed: ICTOOL is
 # resolved once at import time from the real filesystem, so a machine WITH Icon
@@ -423,7 +471,7 @@ omc_object ""
 omc_run ICEdit.main
 check "precondition: Icon Composer IS installed here" "yes" \
     "$([ -f "$(ui_value $ID_PREVIEW)" ] && echo yes || echo no)"
-check "so the notice is down"               "0"             "$(ui_visible $ID_PREVIEW_NOTICE)"
+apple_check "so the notice is down"               "0"             "$(ui_visible $ID_PREVIEW_NOTICE)"
 
 # An override naming nothing is the not-installed state. It is honored rather
 # than falling back to the search, which is what makes it a usable seam - and is
@@ -437,8 +485,8 @@ omc_object ""
 omc_run ICEdit.main
 # A window without Icon Composer opens in the Linux look, which ICEdit draws itself.
 check_status "the document opens"           0
-check "in the Linux look"                   "linux"         "$(ui_value $ID_LOOK)"
-check "with a preview and no notice"        "0"             "$(ui_visible $ID_PREVIEW_NOTICE)"
+apple_check "in the Linux look"                   "linux"         "$(ui_value $ID_LOOK)"
+apple_check "with a preview and no notice"        "0"             "$(ui_visible $ID_PREVIEW_NOTICE)"
 check "the status line has moved on"        "New icon"      "$(ui_value $ID_STATUS)"
 omc_control "$ID_LOOK" "27"
 omc_run ICEdit.look.changed
@@ -448,7 +496,7 @@ omc_run ICEdit.look.changed
 # with it, and the "Icon Composer not installed" message one line further down
 # could never run.
 check_status "the handler still succeeds"   0
-check "the preview notice is shown"         "1"             "$(ui_visible $ID_PREVIEW_NOTICE)"
+apple_check "the preview notice is shown"         "1"             "$(ui_visible $ID_PREVIEW_NOTICE)"
 # The notice is drawn over the image, not in place of it, so the Linux picture
 # must not stay under it as if it were the 27 look.
 check "over a blank picture"                "$OMC_APP_BUNDLE_PATH/Contents/Resources/Blank.png" \
@@ -464,7 +512,7 @@ check_exists "with a real working copy"     "$(work_icon)/icon.json"
 # leave the notice alone rather than tearing it down.
 omc_run ICEdit.window.activated
 check_status "activation with no change is a no-op" 0
-check "and the notice is still up"          "1"             "$(ui_visible $ID_PREVIEW_NOTICE)"
+apple_check "and the notice is still up"          "1"             "$(ui_visible $ID_PREVIEW_NOTICE)"
 
 # And once the tool arrives, activation alone clears it - without this the user
 # who installs Icon Composer and switches back to a window they are not editing
@@ -472,7 +520,7 @@ check "and the notice is still up"          "1"             "$(ui_visible $ID_PR
 unset ICEDIT_ICTOOL
 omc_run ICEdit.window.activated
 check_status "activation after the install succeeds" 0
-check "the notice was cleared by activation" "0"            "$(ui_visible $ID_PREVIEW_NOTICE)"
+apple_check "the notice was cleared by activation" "0"            "$(ui_visible $ID_PREVIEW_NOTICE)"
 check "and a preview was rendered"          "yes" \
     "$([ -f "$(ui_value $ID_PREVIEW)" ] && echo yes || echo no)"
 
@@ -480,16 +528,18 @@ check "and a preview was rendered"          "yes" \
 # the flag clear, a second activation renders nothing new.
 omc_run ICEdit.window.activated
 check_status "a further activation is a no-op" 0
-check "the notice stays down"               "0"             "$(ui_visible $ID_PREVIEW_NOTICE)"
+apple_check "the notice stays down"               "0"             "$(ui_visible $ID_PREVIEW_NOTICE)"
 
 # And a fresh document with the tool present never raises it at all.
 reset_document
 omc_object ""
 omc_run ICEdit.main
 check_status "with the tool back, it succeeds" 0
-check "the notice was taken down"           "0"             "$(ui_visible $ID_PREVIEW_NOTICE)"
+apple_check "the notice was taken down"           "0"             "$(ui_visible $ID_PREVIEW_NOTICE)"
 check "and the preview rendered"            "yes" \
     "$([ -f "$(ui_value $ID_PREVIEW)" ] && echo yes || echo no)"
+
+fi
 
 section "cumulative: the window never wrote to a view id it does not declare"
 # unknown_ids.log accumulates across the whole file, so this one assertion covers

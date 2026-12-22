@@ -43,6 +43,8 @@
             ],
             "widths": [20, 20, 140, 30],
             "minWidths": [16, 16, 100, 16],
+            "widths:linux": [20, 20, 140, 44],
+            "buttonStyle:linux": "borderless",
             "columnHeadersVisibility": "hidden",
             "actionID": "ICEdit.layer.select",
             "onDropTypes": ["public.file-url"],
@@ -94,7 +96,7 @@
                   }
                 },
                 {
-                  "type": "Button",
+                  "type:apple": "Button",
                   "properties": {
                     "title": "Layer with SF Symbol",
                     "actionID": "ICEdit.sfsymbols"
@@ -157,7 +159,7 @@
           },
           "children": [
             {
-              "type": "Picker",
+              "type:apple": "Picker",
               "id": 202,
               "properties": {
                 "title": "Look",
@@ -189,7 +191,7 @@
                   }
                 },
                 {
-                  "type": "ContentUnavailableView",
+                  "type:apple": "ContentUnavailableView",
                   "id": 201,
                   "properties": {
                     "title": "No Preview",
@@ -232,7 +234,7 @@
                 },
                 { "type": "Spacer" },
                 {
-                  "type": "Button",
+                  "type:apple": "Button",
                   "id": 203,
                   "properties": {
                     "title": "Open in Icon Composer",
@@ -257,7 +259,7 @@
           },
           "children": [
             {
-              "type": "VStack",
+              "type:apple": "VStack",
               "id": 500,
               "properties": {
                 "alignment": "leading",
@@ -345,7 +347,7 @@
               "children": [
                 {
                   "type": "GroupBox",
-                  "properties": { "title": "Linux Background" },
+                  "properties": { "title": "Linux Background", "title:linux": "Background" },
                   "children": [
                     {
                       "type": "VStack",
@@ -580,7 +582,7 @@
                               ]
                             },
                             {
-                              "type": "Picker",
+                              "type:apple": "Picker",
                               "id": 318,
                               "properties": {
                                 "title": "Blend",
@@ -607,7 +609,7 @@
                   ]
                 },
                 {
-                  "type": "GroupBox",
+                  "type:apple": "GroupBox",
                   "properties": { "title": "Effects" },
                   "children": [
                     {
@@ -619,7 +621,7 @@
                           "type": "Form",
                           "children": [
                             {
-                              "type": "Toggle",
+                              "type:apple": "Toggle",
                               "id": 317,
                               "properties": {
                                 "title": "Glass",
@@ -758,7 +760,7 @@
                                   }
                                 },
                                 {
-                                  "type": "Picker",
+                                  "type:apple": "Picker",
                                   "id": 335,
                                   "properties": {
                                     "title": "Blend",
@@ -785,7 +787,7 @@
                       ]
                     },
                     {
-                      "type": "GroupBox",
+                      "type:apple": "GroupBox",
                       "properties": { "title": "Effects" },
                       "children": [
                         {
@@ -836,7 +838,7 @@
                       ]
                     },
                     {
-                      "type": "GroupBox",
+                      "type:apple": "GroupBox",
                       "properties": { "title": "Translucency" },
                       "children": [
                         {
@@ -866,7 +868,7 @@
                       ]
                     },
                     {
-                      "type": "GroupBox",
+                      "type:apple": "GroupBox",
                       "properties": { "title": "Shadow" },
                       "children": [
                         {

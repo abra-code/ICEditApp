@@ -26,6 +26,11 @@ NEXT_CMD = os.path.join(SUPPORT_PATH, "omc_next_command")
 PASTEBOARD_TOOL = os.path.join(SUPPORT_PATH, "pasteboard")
 PYTHON3 = os.path.join(APP_BUNDLE, "Contents/Library/Python/bin/python3")
 
+# Icon Composer and Xcode are for macOS only. On Linux ICEdit has one look, its own, and
+# its window has no controls for Apple's rendering ("type:apple" in ICEdit.json).
+ON_LINUX = sys.platform.startswith("linux")
+
+
 def find_icon_composer():
     """Find Icon Composer.app in common locations, or None if it is not here.
 
@@ -36,6 +41,8 @@ def find_icon_composer():
     for is the failure that is hardest to notice. That also gives the tests the
     only seam they have for the not-installed branch, which is otherwise decided
     by the real filesystem at import time and so unreachable from a test."""
+    if ON_LINUX:
+        return None
     override = os.environ.get("ICEDIT_ICTOOL")
     if override is not None:
         return override if os.path.isfile(override) else None
@@ -68,6 +75,8 @@ ICTOOL = find_icon_composer()
 
 def find_actool():
     """Return the path to actool via xcrun, or None if Xcode is not installed."""
+    if ON_LINUX:
+        return None
     try:
         r = subprocess.run(["xcrun", "-find", "actool"],
                            capture_output=True, text=True)
@@ -147,14 +156,28 @@ ID_GROUP_SHADOW_OPACITY = 332
 # "linux" is ICEdit's own: a flat SVG composed by icedit, which needs no Icon Composer.
 LINUX_LOOK = "linux"
 MAX_LINUX_NOTES = 4
-LOOKS = ("26", "27", LINUX_LOOK)
-DEFAULT_LOOK = "27"
+LOOKS = (LINUX_LOOK,) if ON_LINUX else ("26", "27", LINUX_LOOK)
+DEFAULT_LOOK = LINUX_LOOK if ON_LINUX else "27"
 
 # Pane container IDs
 ID_BG_PANE = 500
 ID_LAYER_PANE = 501
 ID_GROUP_PANE = 502
 ID_LINUX_PANE = 503         # the background's settings in the Linux look
+
+# Settings that belong to Apple's rendering and change nothing in the Linux look.
+APPLE_ONLY_CONTROLS = (
+    ID_LAYER_BLEND, ID_LAYER_GLASS,
+    ID_GROUP_BLEND, ID_GROUP_BLUR, ID_GROUP_LIGHTING, ID_GROUP_SPECULAR,
+    ID_GROUP_TRANSLUCENCY, ID_GROUP_SHADOW, ID_GROUP_SHADOW_OPACITY,
+)
+
+# The views the window does not have here: on Linux, those "type:apple" in ICEdit.json.
+ABSENT_VIEWS = frozenset(APPLE_ONLY_CONTROLS + (
+    ID_LOOK, ID_PREVIEW_NOTICE, ID_BTN_COMPOSER, ID_BG_PANE, ID_BG_FILL,
+    ID_BG_COLOR1, ID_BG_COLOR1_PICKER, ID_BG_COLOR1_LABEL,
+    ID_BG_COLOR2, ID_BG_COLOR2_PICKER, ID_BG_COLOR2_LABEL,
+)) if ON_LINUX else frozenset()
 
 DEBUG = False
 
@@ -173,6 +196,8 @@ def print_env():
 
 def set_value(view_id, value, target=None):
     """Set a view's value via omc_dialog_control."""
+    if view_id in ABSENT_VIEWS:
+        return
     t = target or WINDOW_UUID
     r = subprocess.run([DIALOG_TOOL, t, str(view_id), str(value)],
                        capture_output=True, text=True)
@@ -189,6 +214,8 @@ def set_property(view_id, prop, value, target=None):
 
 def enable_view(view_id, enabled=True, target=None):
     """Enable or disable a view."""
+    if view_id in ABSENT_VIEWS:
+        return
     t = target or WINDOW_UUID
     cmd = "omc_enable" if enabled else "omc_disable"
     subprocess.run([DIALOG_TOOL, t, str(view_id), cmd],
@@ -197,6 +224,8 @@ def enable_view(view_id, enabled=True, target=None):
 
 def show_view(view_id, visible=True, target=None):
     """Show or hide a view."""
+    if view_id in ABSENT_VIEWS:
+        return
     t = target or WINDOW_UUID
     cmd = "omc_show" if visible else "omc_hide"
     subprocess.run([DIALOG_TOOL, t, str(view_id), cmd],
@@ -340,14 +369,6 @@ def get_look():
 def set_look(look):
     """Remember the look for this document window. Not saved in the icon."""
     pb_set(PB_LOOK, look)
-
-
-# Settings that belong to Apple's rendering and change nothing in the Linux look.
-APPLE_ONLY_CONTROLS = (
-    ID_LAYER_BLEND, ID_LAYER_GLASS,
-    ID_GROUP_BLEND, ID_GROUP_BLUR, ID_GROUP_LIGHTING, ID_GROUP_SPECULAR,
-    ID_GROUP_TRANSLUCENCY, ID_GROUP_SHADOW, ID_GROUP_SHADOW_OPACITY,
-)
 
 
 def apply_look_to_controls():
@@ -903,6 +924,25 @@ def save_icon_to(dest_path):
     if retired_dir is not None:
         shutil.rmtree(retired_dir, ignore_errors=True)
     return dest_path
+
+
+def save_destination(chosen_path):
+    """Where to save for a path chosen in the Save As panel, and whether an icon is
+    already there that the panel did not ask about.
+
+    Where a .icon is a plain folder, as on Linux, the panel goes into it instead of
+    offering to replace it, and the chosen path is inside that icon. The icon itself is
+    what is meant: a document saved inside another would be lost at the outer one's next
+    save. And save_icon_to adds a missing extension, so the panel asked about another name."""
+    folder = os.path.dirname(chosen_path)
+    while folder not in ("", "/"):
+        if folder.endswith(".icon") and os.path.isfile(os.path.join(folder, "icon.json")):
+            return folder, True
+        folder = os.path.dirname(folder)
+    if chosen_path.endswith(".icon"):
+        return chosen_path, False
+    named = chosen_path + ".icon"
+    return named, os.path.lexists(named)
 
 
 def cleanup_state():

@@ -53,7 +53,7 @@ else:
                         "true" if new_hidden else "false")
 
 if result.returncode != 0:
-    set_status(f"ictool: {result.stderr.strip()}")
+    set_status(command_error(result, "The visibility could not be changed"))
     sys.exit(1)
 
 # Refresh table and preview

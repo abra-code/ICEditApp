@@ -16,6 +16,18 @@ choose_look() { # <tag>
 
 preview_hash() { /usr/bin/shasum -a 256 "$(ui_value "$ID_PREVIEW")" | /usr/bin/cut -d ' ' -f 1; }
 
+if ! on_apple; then
+    section "on Linux there is one look, and no Icon Composer to ask for another"
+    open_sample > /dev/null
+    check "it is the Linux look"            "['linux']"     "$(icedit_eval 'sorted(LOOKS)')"
+    check "nothing else is looked for"      "None None"     "$(icedit_eval 'f"{ICTOOL} {find_icon_composer()}"')"
+    before="$(preview_hash)"
+    choose_look 27
+    check "asking for 27 changes nothing"   "$before"       "$(preview_hash)"
+    omctest_end
+    exit
+fi
+
 section "1. a document opens in the 27 look"
 open_sample > /dev/null
 check "the picker shows it"                 "27"            "$(ui_value "$ID_LOOK")"

@@ -10,15 +10,12 @@ make_app() { # <plist format> [icon name] -> prints the path
     local app_path="$OMCTEST_WORK/Target.app"
     /bin/rm -rf "$app_path"
     /bin/mkdir -p "$app_path/Contents/Resources"
-    printf '{"CFBundleIdentifier": "com.example.target"}' > "$app_path/Contents/Info.plist"
-    if [ -n "$2" ]; then
-        /usr/bin/plutil -insert CFBundleIconFile -string "$2" "$app_path/Contents/Info.plist"
-    fi
-    /usr/bin/plutil -convert "$1" "$app_path/Contents/Info.plist"
+    /usr/bin/python3 "$TEST_HELPERS/plist_tool.py" make "$app_path/Contents/Info.plist" "$1" "$2"
     printf '%s' "$app_path"
 }
 
-icon_name() { /usr/bin/plutil -extract CFBundleIconFile raw -o - "$1/Contents/Info.plist" 2>/dev/null; }
+plist_value() { /usr/bin/python3 "$TEST_HELPERS/plist_tool.py" get "$1/Contents/Info.plist" "$2"; }
+icon_name() { plist_value "$1" CFBundleIconFile; }
 resources() { /bin/ls "$1/Contents/Resources" | /usr/bin/tr '\n' ' '; }
 checksum() { /usr/bin/shasum -a 256 < "$1"; }
 is_svg() { /usr/bin/head -c 256 "$1" | /usr/bin/grep -q '<svg' && echo yes || echo no; }
@@ -76,7 +73,7 @@ check "the icon is named after the document" "Sample"       "$(icon_name "$app")
 check "the SVG is there"                    "Sample.svg "   "$(resources "$app")"
 check "the plist is still binary"           "bplist"        "$(/usr/bin/head -c 6 "$app/Contents/Info.plist")"
 check "with its other keys"                 "com.example.target" \
-    "$(/usr/bin/plutil -extract CFBundleIdentifier raw -o - "$app/Contents/Info.plist")"
+    "$(plist_value "$app" CFBundleIdentifier)"
 check "and no temporary file is left"       "Info.plist Resources " "$(/bin/ls -A "$app/Contents" | /usr/bin/tr '\n' ' ')"
 
 section "6. what cannot be installed into is refused and left alone"
@@ -94,6 +91,13 @@ check_status "a damaged Info.plist"         1
 check "it is as it was"                     "not a plist"   "$(/bin/cat "$app/Contents/Info.plist")"
 install_linux "$folder"
 check_status "a plain folder"               1
+
+section "7. an app chosen as a folder takes the icon too"
+app="$(make_app xml1 AppIcon)"
+omc_dialog_answer choose_folder "$app"
+omc_run ICEdit.install.linux.folder
+check_status "the handler succeeded"        0
+check "the SVG is there"                    "AppIcon.svg "  "$(resources "$app")"
 
 section "cumulative: the window never wrote to a view id it does not declare"
 # unknown_ids.log accumulates across the whole file, so this one assertion covers

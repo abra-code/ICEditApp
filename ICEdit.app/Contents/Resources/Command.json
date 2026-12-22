@@ -91,6 +91,16 @@
             }
         },
         {
+            "CHOOSE_FOLDER_DIALOG": {
+                "BUTTON_PROMPT": "Open",
+                "MESSAGE": "Select an icon (.icon)",
+                "USE_PATH_CACHING": false
+            },
+            "COMMAND_ID": "ICEdit.open.folder",
+            "EXECUTION_MODE": "exe_script_file",
+            "NAME": "ICEdit"
+        },
+        {
             "ACTIVATION_MODE": "act_always",
             "COMMAND_ID": "ICEdit.save",
             "EXECUTION_MODE": "exe_script_file",
@@ -156,6 +166,16 @@
                 "USE_PATH_CACHING": false
             },
             "COMMAND_ID": "ICEdit.install.linux",
+            "EXECUTION_MODE": "exe_script_file",
+            "NAME": "ICEdit"
+        },
+        {
+            "CHOOSE_FOLDER_DIALOG": {
+                "BUTTON_PROMPT": "Install",
+                "MESSAGE": "Choose an app (.app) to add the Linux icon to",
+                "USE_PATH_CACHING": false
+            },
+            "COMMAND_ID": "ICEdit.install.linux.folder",
             "EXECUTION_MODE": "exe_script_file",
             "NAME": "ICEdit"
         },

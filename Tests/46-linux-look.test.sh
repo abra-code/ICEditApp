@@ -48,24 +48,24 @@ png_preview="$(ui_value "$ID_PREVIEW")"
 choose_look linux
 check_status "the handler succeeded"        0
 check "the preview is an SVG"               "yes"           "$(is_svg "$(ui_value "$ID_PREVIEW")")"
-check "the old preview was deleted"         "no"            "$([ -e "$png_preview" ] && echo yes || echo no)"
+apple_check "the old preview was deleted"         "no"            "$([ -e "$png_preview" ] && echo yes || echo no)"
 check "the document is still clean"         ""              "$(dirty)"
 check "no Linux settings were written"      "NOFILE"        "$(linux_setting template)"
-check "Open in Icon Composer is disabled"   "0"             "$(ui_enabled "$ID_BTN_COMPOSER")"
-check "and so is Glass"                     "0"             "$(ui_enabled "$ID_LAYER_GLASS")"
+apple_check "Open in Icon Composer is disabled"   "0"             "$(ui_enabled "$ID_BTN_COMPOSER")"
+apple_check "and so is Glass"                     "0"             "$(ui_enabled "$ID_LAYER_GLASS")"
 choose_look 27
-check "27 enables them again"               "1 1"           "$(ui_enabled "$ID_BTN_COMPOSER") $(ui_enabled "$ID_LAYER_GLASS")"
+apple_check "27 enables them again"               "1 1"           "$(ui_enabled "$ID_BTN_COMPOSER") $(ui_enabled "$ID_LAYER_GLASS")"
 
 section "2. Background shows the settings of the look"
 open_linux_background
 check "the Linux settings are shown"        "1"             "$(ui_visible "$ID_LINUX_PANE")"
-check "the others are not"                  "0"             "$(ui_visible "$ID_BG_PANE")"
+apple_check "the others are not"                  "0"             "$(ui_visible "$ID_BG_PANE")"
 check "the template is the default"         "rounded-tile"  "$(ui_value "$LINUX_TEMPLATE")"
 check "the fill is the icon's"              "icon"          "$(ui_value "$LINUX_FILL")"
 check "the side is automatic"               "automatic"     "$(ui_value "$LINUX_SIDE")"
 choose_look 27
-check "27 brings the icon's settings back"  "1 0"           "$(ui_visible "$ID_BG_PANE") $(ui_visible "$ID_LINUX_PANE")"
-check "filled in"                           "auto-gradient" "$(ui_value "$ID_BG_FILL")"
+apple_check "27 brings the icon's settings back"  "1 0"           "$(ui_visible "$ID_BG_PANE") $(ui_visible "$ID_LINUX_PANE")"
+apple_check "filled in"                           "auto-gradient" "$(ui_value "$ID_BG_FILL")"
 
 section "3. applying untouched settings writes nothing"
 open_linux_background
@@ -143,6 +143,8 @@ omc_control "$LINUX_FILL" "solid"
 omc_run ICEdit.linux.apply
 check "the file is as it was"               '{"version": 99, "template": "circle-tile"}' "$(/bin/cat "$(work_icon)/linux.json")"
 
+if on_apple; then # the sections below need what only macOS has
+
 section "7. what the Linux look leaves out is said for as long as it is true"
 open_sample > /dev/null
 choose_look linux
@@ -179,15 +181,17 @@ opens_reset
 omc_run ICEdit.open.in.composer
 check "the Linux look never does"           "0"             "$(opens_count)"
 
+fi
+
 section "9. a symbol added from a picker is drawn in the document's look"
 # The picker has a window of its own; the look it must read is the document's.
 open_sample > /dev/null
 choose_look linux
-omc_child_sheet SFSymbols
+omc_child_sheet MaterialSymbols
 check "the picker window has no look"       "" \
     "$("$OMC_OMC_SUPPORT_PATH/pasteboard" "icedit_look_$OMC_ACTIONUI_WINDOW_UUID" get 2>/dev/null)"
-pick_symbol ICEdit.sfsymbols.select "star.fill"
-pick_symbol ICEdit.sfsymbols.add "star.fill"
+pick_symbol ICEdit.materialsymbols.select "home"
+pick_symbol ICEdit.materialsymbols.add "home"
 check_status "the handler succeeded"        0
 check "the document's preview is an SVG"    "yes" \
     "$(is_svg "$(ui_value "$ID_PREVIEW" "$OMC_PARENT_DIALOG_GUID")")"

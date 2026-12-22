@@ -7,7 +7,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.environ.get("OMC_APP_BUNDLE_PATH", ""),
                                 "Contents/Resources/Scripts"))
-from lib_material import GLYPHSVG, MATERIAL_DIR, MATERIAL_STYLE_ARG
+from lib_material import GLYPHSVG_COMMAND, MATERIAL_DIR, MATERIAL_STYLE_ARG
 
 SUPPORT_PATH = os.environ.get("OMC_OMC_SUPPORT_PATH", "")
 DIALOG_TOOL = os.path.join(SUPPORT_PATH, "omc_dialog_control")
@@ -28,7 +28,7 @@ fill = os.environ.get("OMC_ACTIONUI_VIEW_12_VALUE", "").strip().lower() in ("1",
 # Render SVG via glyphsvg in Material mode ($TMPDIR scratch, shared with the add handler / lib_icedit cleanup)
 SCRATCH_DIR = os.environ.get("TMPDIR", "/tmp").rstrip("/")
 svg_path = f"{SCRATCH_DIR}/icedit_matsymbol_{WINDOW_UUID}.svg"
-cmd = [GLYPHSVG, f"--material={MATERIAL_STYLE_ARG}", symbol, weight, "768"]
+cmd = GLYPHSVG_COMMAND + [f"--material={MATERIAL_STYLE_ARG}", symbol, weight, "768"]
 if fill:
     cmd.append("--fill")
 cmd.append(f"--output={svg_path}")

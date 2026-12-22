@@ -51,12 +51,14 @@ log(f"Dropped files: {image_files}")
 
 added = []
 failed = []
+reason = ""
 for file_path in image_files:
     ext = os.path.splitext(file_path)[1].lower()
     cmd = "add_svg" if ext == ".svg" else "add_image"
     result = run_icedit(cmd, icon_path, file_path, "--auto-scale")
     if result.returncode != 0:
         failed.append(os.path.basename(file_path))
+        reason = command_error(result, "the file could not be added")
         log(f"Failed to add {file_path}: {result.stderr.strip()}")
         continue
     out = result.stdout.strip()
@@ -73,6 +75,8 @@ if added and not failed:
     set_status(f"Added {len(added)} layer{'s' if len(added) > 1 else ''}: {', '.join(added)}")
 elif added:
     set_status(f"Added {len(added)}, failed {len(failed)}: {', '.join(failed)}")
+elif len(failed) == 1:
+    set_status(f"Failed to add {failed[0]}: {reason}")
 else:
     set_status(f"Failed to add: {', '.join(failed)}")
 

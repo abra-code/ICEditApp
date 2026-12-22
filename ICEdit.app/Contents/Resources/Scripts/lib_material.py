@@ -16,10 +16,10 @@ import json
 # Symbols comes back in - "home" now leads with "home" where it used to lead with
 # "add_home". Same result set, better first row; 60-symbols asserts it.
 from lib_glyphsearch import filter_names  # noqa: F401
+from lib_glyphsvg import GLYPHSVG_COMMAND  # noqa: F401 - re-exported for handlers
 
 APP_BUNDLE = os.environ.get("OMC_APP_BUNDLE_PATH", "")
 MATERIAL_DIR = os.path.join(APP_BUNDLE, "Contents/Helpers/glyphsvg/material")
-GLYPHSVG = os.path.join(APP_BUNDLE, "Contents/Helpers/glyphsvg/glyphsvg")
 
 STYLE = "Rounded"  # which Material Symbols variant we ship
 MATERIAL_STYLE_ARG = "rounded"  # glyphsvg --material=<style>

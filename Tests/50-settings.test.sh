@@ -259,6 +259,8 @@ omc_control "$ID_LAYER_VISIBLE" "true"
 omc_run ICEdit.settings.apply
 check "and shown again"                       ""            "$(icon_layer_key "$(work_icon)" Circle hidden)"
 
+if on_apple; then # the sections below need what only macOS has
+
 section "11. glass and blend mode"
 open_sample > /dev/null
 select_layer Circle
@@ -290,6 +292,8 @@ omc_run ICEdit.settings.apply
 check "the fill kind was written"             "none"        "$(icon_fill "$(work_icon)")"
 check "and both color wells went away"        "0"           "$(ui_visible $ID_BG_COLOR1)"
 
+fi
+
 section "14. a group's name and its numeric properties"
 open_sample > /dev/null
 select_group
@@ -302,8 +306,8 @@ omc_run ICEdit.settings.apply
 check_status "the handler succeeded"          0
 check "the group was named"                   "Marks"       "$(icon_groups "$(work_icon)")"
 check "the opacity was written"               "0.4"         "$(icon_group_key "$(work_icon)" 1 opacity)"
-check "the blur was written"                  "0.6"         "$(icon_group_key "$(work_icon)" 1 blur-material)"
-check "the blend mode was written"            "screen"      "$(icon_group_key "$(work_icon)" 1 blend-mode)"
+apple_check "the blur was written"                  "0.6"         "$(icon_group_key "$(work_icon)" 1 blur-material)"
+apple_check "the blend mode was written"            "screen"      "$(icon_group_key "$(work_icon)" 1 blend-mode)"
 check "the table shows the new name"          "Marks"       "$(row_cell 3 $COL_NAME)"
 # Renaming changes the display name the table carries, so the recorded selection
 # has to follow it exactly as a layer rename does.
@@ -322,7 +326,9 @@ omc_control "$ID_GROUP_OPACITY" "-1"
 omc_control "$ID_GROUP_BLUR" "5"
 omc_run ICEdit.settings.apply
 check "opacity was clamped to the bottom"     "0.0"         "$(icon_group_key "$(work_icon)" 1 opacity)"
-check "and blur to the top"                   "1.0"         "$(icon_group_key "$(work_icon)" 1 blur-material)"
+apple_check "and blur to the top"                   "1.0"         "$(icon_group_key "$(work_icon)" 1 blur-material)"
+
+if on_apple; then # the sections below need what only macOS has
 
 section "16. a group's lighting, specular and translucency"
 open_sample > /dev/null
@@ -347,6 +353,8 @@ omc_run ICEdit.settings.apply
 check "the shadow was written whole"          '{"kind":"neutral","opacity":0.8}' \
                                                             "$(icon_group_key "$(work_icon)" 1 shadow)"
 
+fi
+
 section "18. a group's visibility and position are specializations"
 open_sample > /dev/null
 select_group
@@ -360,6 +368,54 @@ check "visibility went to the square idiom" '[{"idiom":"square","value":true}]' 
                                                             "$(icon_group_key "$(work_icon)" 1 hidden-specializations)"
 check "and so did the position" '[{"idiom":"square","value":{"scale":1.5,"translation-in-points":[10,-10]}}]' \
                                                             "$(icon_group_key "$(work_icon)" 1 position-specializations)"
+
+if ! on_apple; then
+
+section "18b. settings the Linux window does not show stay in the document"
+# Their controls are not in the window, so the handler reads them as empty.
+apple_look="$OMCTEST_WORK/AppleLook.icon"
+/bin/rm -rf "$apple_look"
+/bin/mkdir -p "$apple_look/Assets"
+make_sample_svg "$apple_look/Assets/Mark.svg" "#00FF00"
+/bin/cat > "$apple_look/icon.json" <<'JSON'
+{
+  "fill" : { "solid" : "srgb:1.00000,0.00000,0.00000,1.00000" },
+  "groups" : [
+    {
+      "blend-mode" : "multiply", "blur-material" : 0.25, "lighting" : "combined", "specular" : false,
+      "translucency" : { "enabled" : true, "value" : 0.75 }, "shadow" : { "kind" : "neutral", "opacity" : 0.3 },
+      "layers" : [ { "name" : "Mark", "image-name" : "Mark.svg", "glass" : true, "blend-mode" : "screen" } ]
+    }
+  ],
+  "supported-platforms" : { "squares" : "shared" }
+}
+JSON
+reset_document
+omc_object "$apple_look"
+omc_run ICEdit.main
+group_look() {
+    local key
+    for key in blend-mode blur-material lighting specular translucency shadow; do
+        icon_group_key "$(work_icon)" 1 "$key"
+        printf ' '
+    done
+}
+look_before="$(group_look)"
+select_layer Mark
+adopt_layer_controls
+omc_control "$ID_LAYER_SCALE" "3.0"
+omc_run ICEdit.settings.apply
+select_group
+adopt_group_controls
+omc_control "$ID_GROUP_OPACITY" "0.5"
+omc_run ICEdit.settings.apply
+check "the changes were made"                 "1 0.5"       "$(dirty) $(icon_group_key "$(work_icon)" 1 opacity)"
+check "the layer keeps its glass and blend"   "true screen" \
+    "$(icon_layer_key "$(work_icon)" Mark glass) $(icon_layer_key "$(work_icon)" Mark blend-mode)"
+check "the group keeps its look"              "$look_before" "$(group_look)"
+check "which was read"                        "1"           "$(printf '%s' "$look_before" | /usr/bin/grep -c neutral)"
+
+fi
 
 section "19. Apply with no document open does nothing"
 reset_document

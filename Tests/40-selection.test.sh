@@ -75,43 +75,47 @@ section "1. selecting the background shows the background pane"
 open_sample > /dev/null
 select_background
 check_status "the handler succeeded"          0
-check "the background pane came forward"      "1"           "$(ui_visible $ID_BG_PANE)"
+check "the background pane came forward"      "1"           "$(ui_visible $FIRST_BG_PANE)"
 check "the layer pane went away"              "0"           "$(ui_visible $ID_LAYER_PANE)"
 check "and the group pane too"                "0"           "$(ui_visible $ID_GROUP_PANE)"
 check "the selection was recorded"            "Background"  "$(selected_layer)"
 check "typed as the background"               "$TYPE_BG"    "$(selected_type)"
 # Remove is only meaningful for a layer, and the background is not one.
 check "Remove was disabled"                   "0"           "$(ui_enabled $ID_BTN_REMOVE)"
-check "the fill kind was read out"            "auto-gradient" "$(ui_value $ID_BG_FILL)"
+apple_check "the fill kind was read out"            "auto-gradient" "$(ui_value $ID_BG_FILL)"
 # The document stores extended-srgb floats; the ColorPicker takes hex, and the
 # fixture's gradient is icedit's own encoding of #0088FF - so this is a round
 # trip, and it has to land back on the value it started from. It did not until
 # color_to_hex stopped truncating: 0.53333 * 255 is 135.99, which int() turned
 # into 135, and the well showed #0087FF. 80-library section 3 pins the
 # conversion itself.
-check "and converted to hex for the picker"   "#0088FF"     "$(ui_value $ID_BG_COLOR1_PICKER)"
-check "one color well is shown"               "1"           "$(ui_visible $ID_BG_COLOR1)"
-check "the second is not"                     "0"           "$(ui_visible $ID_BG_COLOR2)"
-check "and the first is labeled plainly"      "Color"       "$(ui_value $ID_BG_COLOR1_LABEL)"
+apple_check "and converted to hex for the picker"   "#0088FF"     "$(ui_value $ID_BG_COLOR1_PICKER)"
+apple_check "one color well is shown"               "1"           "$(ui_visible $ID_BG_COLOR1)"
+apple_check "the second is not"                     "0"           "$(ui_visible $ID_BG_COLOR2)"
+apple_check "and the first is labeled plainly"      "Color"       "$(ui_value $ID_BG_COLOR1_LABEL)"
+
+if on_apple; then # the sections below need what only macOS has
 
 section "2. a two-stop gradient shows both color wells"
 open_explicit > /dev/null
 select_background
-check "the fill kind was read out"            "gradient"    "$(ui_value $ID_BG_FILL)"
-check "the start color"                       "#FF0000"     "$(ui_value $ID_BG_COLOR1_PICKER)"
-check "the stop color"                        "#0000FF"     "$(ui_value $ID_BG_COLOR2_PICKER)"
-check "both wells are shown"                  "1"           "$(ui_visible $ID_BG_COLOR2)"
+apple_check "the fill kind was read out"            "gradient"    "$(ui_value $ID_BG_FILL)"
+apple_check "the start color"                       "#FF0000"     "$(ui_value $ID_BG_COLOR1_PICKER)"
+apple_check "the stop color"                        "#0000FF"     "$(ui_value $ID_BG_COLOR2_PICKER)"
+apple_check "both wells are shown"                  "1"           "$(ui_visible $ID_BG_COLOR2)"
 # The labels change meaning with the fill kind, which is the only thing telling
 # the user which well is which end of the gradient.
-check "and they are labeled as ends"          "Start"       "$(ui_value $ID_BG_COLOR1_LABEL)"
-check "of a run"                              "Stop"        "$(ui_value $ID_BG_COLOR2_LABEL)"
+apple_check "and they are labeled as ends"          "Start"       "$(ui_value $ID_BG_COLOR1_LABEL)"
+apple_check "of a run"                              "Stop"        "$(ui_value $ID_BG_COLOR2_LABEL)"
+
+fi
 
 section "3. selecting a layer shows the layer pane"
 open_sample > /dev/null
 select_layer Circle
 check_status "the handler succeeded"          0
 check "the layer pane came forward"           "1"           "$(ui_visible $ID_LAYER_PANE)"
-check "the background pane went away"         "0"           "$(ui_visible $ID_BG_PANE)"
+check "the background pane went away"         "0"           "$(ui_visible $FIRST_BG_PANE)"
 check "and the group pane too"                "0"           "$(ui_visible $ID_GROUP_PANE)"
 check "the selection was recorded"            "Circle"      "$(selected_layer)"
 check "typed as a layer"                      "$TYPE_LAYER" "$(selected_type)"
@@ -126,11 +130,11 @@ section "4. a layer's absent keys read as Icon Composer's defaults"
 # handler supplied. Section 5 is the positive control: the same four controls
 # read the file when the file says something.
 check "a missing fill means automatic"        "automatic"   "$(ui_value $ID_LAYER_FILL)"
-check "a missing blend means normal"          "normal"      "$(ui_value $ID_LAYER_BLEND)"
+apple_check "a missing blend means normal"          "normal"      "$(ui_value $ID_LAYER_BLEND)"
 check "a missing hidden means visible"        "true"        "$(ui_value $ID_LAYER_VISIBLE)"
 # glass IS present in the fixture and is true; the default when absent is also
 # true, which is why section 5 sets it false to tell them apart.
-check "glass is on"                           "true"        "$(ui_value $ID_LAYER_GLASS)"
+apple_check "glass is on"                           "true"        "$(ui_value $ID_LAYER_GLASS)"
 check "and no color well is shown"            "0"           "$(ui_visible $ID_LAYER_COLOR1)"
 
 section "5. a layer that spells its keys out reads them back"
@@ -143,8 +147,8 @@ check "the solid fill kind"                   "solid"       "$(ui_value $ID_LAYE
 check "converted to hex"                      "#4080C0"     "$(ui_value $ID_LAYER_COLOR1_PICKER)"
 check "one well is shown for a solid"         "1"           "$(ui_visible $ID_LAYER_COLOR1)"
 check "and only one"                          "0"           "$(ui_visible $ID_LAYER_COLOR2)"
-check "the blend mode"                        "plus-darker" "$(ui_value $ID_LAYER_BLEND)"
-check "glass off means off"                   "false"       "$(ui_value $ID_LAYER_GLASS)"
+apple_check "the blend mode"                        "plus-darker" "$(ui_value $ID_LAYER_BLEND)"
+apple_check "glass off means off"                   "false"       "$(ui_value $ID_LAYER_GLASS)"
 check "hidden true means not visible"         "false"       "$(ui_value $ID_LAYER_VISIBLE)"
 check "the scale"                             "3.5"         "$(ui_value $ID_LAYER_SCALE)"
 check "the horizontal shift"                  "7"           "$(ui_value $ID_LAYER_SHIFT_X)"
@@ -166,13 +170,13 @@ check "an unnamed group leaves the field empty" ""          "$(ui_value $ID_GROU
 
 section "7. a group's absent keys read as Icon Composer's defaults"
 check "opacity"                               "1.0"         "$(ui_value $ID_GROUP_OPACITY)"
-check "blend mode"                            "normal"      "$(ui_value $ID_GROUP_BLEND)"
-check "blur"                                  "0.0"         "$(ui_value $ID_GROUP_BLUR)"
-check "lighting"                              "individual"  "$(ui_value $ID_GROUP_LIGHTING)"
-check "specular"                              "true"        "$(ui_value $ID_GROUP_SPECULAR)"
-check "translucency"                          "1.0"         "$(ui_value $ID_GROUP_TRANSLUCENCY)"
-check "shadow kind"                           "none"        "$(ui_value $ID_GROUP_SHADOW)"
-check "shadow opacity"                        "0.5"         "$(ui_value $ID_GROUP_SHADOW_OPACITY)"
+apple_check "blend mode"                            "normal"      "$(ui_value $ID_GROUP_BLEND)"
+apple_check "blur"                                  "0.0"         "$(ui_value $ID_GROUP_BLUR)"
+apple_check "lighting"                              "individual"  "$(ui_value $ID_GROUP_LIGHTING)"
+apple_check "specular"                              "true"        "$(ui_value $ID_GROUP_SPECULAR)"
+apple_check "translucency"                          "1.0"         "$(ui_value $ID_GROUP_TRANSLUCENCY)"
+apple_check "shadow kind"                           "none"        "$(ui_value $ID_GROUP_SHADOW)"
+apple_check "shadow opacity"                        "0.5"         "$(ui_value $ID_GROUP_SHADOW_OPACITY)"
 check "visibility"                            "true"        "$(ui_value $ID_GROUP_VISIBLE)"
 check "scale"                                 "1.0"         "$(ui_value $ID_GROUP_SCALE)"
 check "shift"                                 "0"           "$(ui_value $ID_GROUP_SHIFT_X)"
@@ -183,15 +187,15 @@ open_explicit > /dev/null
 select_group Marks
 check "the name"                              "Marks"       "$(ui_value $ID_GROUP_NAME)"
 check "opacity"                               "0.5"         "$(ui_value $ID_GROUP_OPACITY)"
-check "blend mode"                            "multiply"    "$(ui_value $ID_GROUP_BLEND)"
-check "blur"                                  "0.25"        "$(ui_value $ID_GROUP_BLUR)"
-check "lighting"                              "combined"    "$(ui_value $ID_GROUP_LIGHTING)"
-check "specular"                              "false"       "$(ui_value $ID_GROUP_SPECULAR)"
+apple_check "blend mode"                            "multiply"    "$(ui_value $ID_GROUP_BLEND)"
+apple_check "blur"                                  "0.25"        "$(ui_value $ID_GROUP_BLUR)"
+apple_check "lighting"                              "combined"    "$(ui_value $ID_GROUP_LIGHTING)"
+apple_check "specular"                              "false"       "$(ui_value $ID_GROUP_SPECULAR)"
 # Translucency is a nested {enabled, value}: with enabled false the VALUE is
 # ignored and the control reads 1.0, which is why the fixture enables it.
-check "translucency"                          "0.75"        "$(ui_value $ID_GROUP_TRANSLUCENCY)"
-check "shadow kind"                           "neutral"     "$(ui_value $ID_GROUP_SHADOW)"
-check "shadow opacity"                        "0.3"         "$(ui_value $ID_GROUP_SHADOW_OPACITY)"
+apple_check "translucency"                          "0.75"        "$(ui_value $ID_GROUP_TRANSLUCENCY)"
+apple_check "shadow kind"                           "neutral"     "$(ui_value $ID_GROUP_SHADOW)"
+apple_check "shadow opacity"                        "0.3"         "$(ui_value $ID_GROUP_SHADOW_OPACITY)"
 # Group visibility and position are per-idiom specializations rather than plain
 # keys, so these two also pin the square-idiom lookup.
 check "visibility"                            "false"       "$(ui_value $ID_GROUP_VISIBLE)"
@@ -207,7 +211,7 @@ omc_table_cell "$ID_LAYER_LIST" "$COL_TYPE" ""
 omc_table_cell "$ID_LAYER_LIST" "$COL_NAME" ""
 omc_fire ICEdit.layer.select "$ID_LAYER_LIST"
 check_status "the handler succeeded"          0
-check "every pane went away"                  "0"           "$(ui_visible $ID_BG_PANE)"
+check "every pane went away"                  "0"           "$(ui_visible $FIRST_BG_PANE)"
 check "including the layer one"               "0"           "$(ui_visible $ID_LAYER_PANE)"
 check "and the group one"                     "0"           "$(ui_visible $ID_GROUP_PANE)"
 check "the selection was forgotten"           ""            "$(selected_layer)"
@@ -221,7 +225,7 @@ select_layer Circle
 select_layer Vanished
 check_status "the handler succeeded"          0
 check "every pane went away"                  "0"           "$(ui_visible $ID_LAYER_PANE)"
-check "and the background one"                "0"           "$(ui_visible $ID_BG_PANE)"
+check "and the background one"                "0"           "$(ui_visible $FIRST_BG_PANE)"
 # The selection IS recorded before the lookup fails, which is what makes the
 # pane-hiding above the thing that matters.
 check "the name was still recorded"           "Vanished"    "$(selected_layer)"

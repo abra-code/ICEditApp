@@ -24,9 +24,7 @@ log(f"selected: type='{row_type}' name='{layer_name}'")
 if not layer_name:
     pb_set(PB_SELECTED_LAYER, "")
     pb_set(PB_SELECTED_TYPE, "")
-    show_view(ID_BG_PANE, False)
-    show_view(ID_LAYER_PANE, False)
-    show_view(ID_GROUP_PANE, False)
+    hide_panes()
     sys.exit(0)
 
 pb_set(PB_SELECTED_LAYER, layer_name)
@@ -42,15 +40,7 @@ enable_view(ID_BTN_REMOVE, row_type == TYPE_LAYER)
 if row_type == TYPE_BG:
     show_bg_pane()
 
-    # Populate background fill values
-    bg_type, bg_c1, bg_c2 = parse_fill(icon_data.get("fill"))
-    set_value(ID_BG_FILL, bg_type)
-    set_value(ID_BG_COLOR1_PICKER, color_to_hex(bg_c1))
-    set_value(ID_BG_COLOR2_PICKER, color_to_hex(bg_c2) if bg_c2 else "")
-    show_view(ID_BG_COLOR1, bg_type in ("solid", "auto-gradient", "gradient"))
-    show_view(ID_BG_COLOR2, bg_type == "gradient")
-    set_value(ID_BG_COLOR1_LABEL, "Start" if bg_type == "gradient" else "Color")
-    set_value(ID_BG_COLOR2_LABEL, "Stop")
+    populate_bg_pane(icon_data)
 
 elif row_type == TYPE_GROUP:
     gi = group_index_from_list(icon_data, layer_name)
@@ -115,9 +105,7 @@ elif row_type == TYPE_GROUP:
 elif row_type == TYPE_LAYER:
     result = find_layer(icon_data, layer_name)
     if not result:
-        show_view(ID_BG_PANE, False)
-        show_view(ID_LAYER_PANE, False)
-        show_view(ID_GROUP_PANE, False)
+        hide_panes()
         sys.exit(0)
 
     group_idx, layer_idx, layer = result

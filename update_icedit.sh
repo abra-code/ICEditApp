@@ -5,7 +5,7 @@
 # AppletBuilder supplies the OMC engine side (Contents/MacOS, Contents/Frameworks/Abracode.framework,
 # Contents/Library/Python); this script owns everything beyond it.
 #
-# Steps: (1) deploy the icedit CLI plus its icon_editor package to Contents/Helpers/icedit/,
+# Steps: (1) deploy the icedit CLI, its icon_editor package and its templates to Contents/Helpers/icedit/,
 # (2) build glyphsvg with its own build.sh and deploy glyphsvg + sfmap.plist + names.txt to
 # Contents/Helpers/glyphsvg/, (3) provision the Google Material Symbols font/codepoints/metadata
 # into Contents/Helpers/glyphsvg/material/, (4) verify the whole payload BEFORE it is sealed,
@@ -272,13 +272,13 @@ echo
 /bin/rm -rf "$ICEDIT_DEST/.stage"
 [ -d "$HELPERS_DIR" ] && /usr/bin/find "$HELPERS_DIR" -name ".*.new" -type f -delete
 
-# ── 1. icedit CLI + icon_editor package ───────────────────────────────────
+# ── 1. icedit CLI + icon_editor package + templates ───────────────────────────────────
 # Pure-stdlib Python, so there is nothing to build: the repo is copied verbatim. Only the tracked
 # sources travel - __pycache__ and .DS_Store would otherwise be sealed into the signature.
 if [ "$DO_ICEDIT" = "yes" ]; then
     echo "── 1. icedit ──"
     _icedit_files="$WORK_DIR/icedit.files"
-    ( cd "$ICEDIT_REPO" && /usr/bin/find icedit icon_editor -type f \
+    ( cd "$ICEDIT_REPO" && /usr/bin/find icedit icon_editor templates -type f \
         ! -name "*.pyc" ! -name ".DS_Store" ! -path "*/__pycache__/*" -print ) > "$_icedit_files" \
         || fail "Could not list the icedit sources in $ICEDIT_REPO"
     # find exits 0 when nothing matched, so count rather than trusting the status: an empty list
@@ -331,6 +331,8 @@ if [ "$DO_ICEDIT" = "yes" ]; then
 
     /bin/rm -rf "$ICEDIT_DEST/icon_editor" || fail "Could not clear $ICEDIT_DEST/icon_editor"
     /bin/mv -f "$_stage/icon_editor" "$ICEDIT_DEST/icon_editor" || fail "Could not install icon_editor"
+    /bin/rm -rf "$ICEDIT_DEST/templates" || fail "Could not clear $ICEDIT_DEST/templates"
+    /bin/mv -f "$_stage/templates" "$ICEDIT_DEST/templates" || fail "Could not install the templates"
     /bin/mv -f "$_stage/icedit" "$ICEDIT_DEST/icedit" || fail "Could not install the icedit CLI"
     /bin/rm -rf "$_stage"
     ICEDIT_STATUS="$_n file(s) from $(/usr/bin/basename "$ICEDIT_REPO")"
@@ -910,6 +912,11 @@ if [ -f "$ICEDIT_DEST/icedit" ]; then
     case "$(/usr/bin/python3 "$ICEDIT_DEST/icedit" --help 2>/dev/null)" in
         *"Icon Composer Editor"*) echo "  ${GREEN}Verify OK${RESET}: icedit runs and its icon_editor package imports" ;;
         *) fail "icedit did not print its usage - a missing icon_editor module or a syntax error." ;;
+    esac
+    # The Linux look is drawn on one of these; without them it has no preview and no export.
+    case "$(/usr/bin/python3 "$ICEDIT_DEST/icedit" linux_templates 2>/dev/null)" in
+        *rounded-tile*) echo "  ${GREEN}Verify OK${RESET}: icedit finds its Linux icon templates" ;;
+        *) fail "icedit lists no Linux icon templates - $ICEDIT_DEST/templates is missing or empty." ;;
     esac
 elif [ "$DO_ICEDIT" = "yes" ]; then
     fail "No icedit at $ICEDIT_DEST/icedit after the deploy stage."

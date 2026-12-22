@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
 
+import errno
 import json
 import logging
+import math
 import os
 import re
 import shutil
+import stat
 import subprocess
+import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from typing import Any, Dict, List, Optional, Tuple, Union
+
+from icon_editor.bitmap import Bitmap
 
 logging.basicConfig(level=logging.WARNING)
 logger = logging.getLogger(__name__)
@@ -286,10 +293,22 @@ def _format_rgb(r: float, g: float, b: float, a: float = 1.0) -> str:
     return f"extended-srgb:{r:.5f},{g:.5f},{b:.5f},{a:.5f}"
 
 
-def resolve_color(color_str: str) -> str:
-    """Resolve color to valid format for Icon Composer."""
+def _unknown_color(message: str, color_str: str, strict: bool) -> str:
+    if strict:
+        raise ValueError(message % color_str)
+    logger.warning(message + ", defaulting to black.", color_str)
+    return _format_rgb(0, 0, 0)
+
+
+def resolve_color(color_str: str, strict: bool = False) -> str:
+    """Resolve color to valid format for Icon Composer. A color that is not
+    known becomes black, or with strict raises ValueError."""
     original = color_str
     color_str = color_str.strip().lower()
+    if strict and color_str.startswith("#") and not re.fullmatch(
+        r"#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})", color_str
+    ):
+        return _unknown_color("Invalid color format '%s'", color_str, strict)
 
     if any(color_str.startswith(p) for p in ("extended-srgb:", "extended-gray:", "display-p3:", "srgb:")):
         return color_str
@@ -306,20 +325,17 @@ def resolve_color(color_str: str) -> str:
     if prefix == "web":
         if color_str in WEB_COLORS:
             return _format_rgb(*_parse_extended_srgb(WEB_COLORS[color_str]))
-        logger.warning("Web color '%s' not found, defaulting to black.", color_str)
-        return _format_rgb(0, 0, 0)
+        return _unknown_color("Web color '%s' not found", color_str, strict)
 
     if prefix == "apple":
         if color_str in APPLE_COLORS:
             return _format_rgb(*_parse_extended_srgb(APPLE_COLORS[color_str]))
-        logger.warning("Apple color '%s' not found, defaulting to black.", color_str)
-        return _format_rgb(0, 0, 0)
+        return _unknown_color("Apple color '%s' not found", color_str, strict)
 
     if prefix == "crayons":
         if color_str in CRAYONS_COLORS:
             return _format_rgb(*_parse_extended_srgb(CRAYONS_COLORS[color_str]))
-        logger.warning("Crayons color '%s' not found, defaulting to black.", color_str)
-        return _format_rgb(0, 0, 0)
+        return _unknown_color("Crayons color '%s' not found", color_str, strict)
 
     if color_str in APPLE_COLORS:
         if color_str in WEB_COLORS and APPLE_COLORS[color_str] != WEB_COLORS[color_str]:
@@ -423,8 +439,7 @@ def resolve_color(color_str: str) -> str:
         r, g, b = hsl_to_rgb(h, s, l)
         return _format_rgb(r, g, b, a)
 
-    logger.warning("Invalid color format '%s', defaulting to black.", color_str)
-    return _format_rgb(0, 0, 0)
+    return _unknown_color("Invalid color format '%s'", color_str, strict)
 
 
 def _parse_extended_srgb(values: str) -> Tuple[float, float, float]:
@@ -448,8 +463,10 @@ def _hue_to_rgb(p: float, q: float, t: float) -> float:
 
 
 def _validate_scale(scale: float) -> float:
-    if scale <= 0:
-        raise ValueError(f"Scale must be positive, got {scale}")
+    # NaN compares false with everything, so "scale <= 0" alone lets it through,
+    # and json.dump would then write a NaN that Icon Composer cannot read.
+    if not math.isfinite(scale) or scale <= 0:
+        raise ValueError(f"Scale must be a positive finite number, got {scale}")
     return scale
 
 
@@ -477,6 +494,36 @@ def _validate_shadow_opacity(opacity: float) -> float:
     if not 0 <= opacity <= 1:
         raise ValueError(f"Shadow opacity must be 0-1, got {opacity}")
     return opacity
+
+
+def write_text_atomically(path: str, text: str) -> None:
+    """Write text to path through a temporary file in the same folder and an atomic
+    rename, so a failure part way leaves the previous file whole, and a symbolic
+    link at path is replaced by a file instead of written through. The old file's
+    mode is kept."""
+    directory, name = os.path.split(path)
+    try:
+        mode = stat.S_IMODE(os.stat(path).st_mode)
+        # A rename would replace a read-only file; writing in place refuses it,
+        # and a locked file should stay locked.
+        if not os.access(path, os.W_OK):
+            raise PermissionError(errno.EACCES, f"{name} is not writable", path)
+    except FileNotFoundError:
+        umask = os.umask(0)
+        os.umask(umask)
+        mode = 0o666 & ~umask
+    fd, tmp_path = tempfile.mkstemp(prefix=f".{name}.", suffix=".tmp", dir=directory or ".")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.chmod(tmp_path, mode)
+        os.replace(tmp_path, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
 
 
 class IconEditor:
@@ -537,7 +584,9 @@ class IconEditor:
             h = root.get("height", "")
             if w and h:
                 try:
-                    return (float(w.replace("px", "")), float(h.replace("px", "")))
+                    size = (float(w.replace("px", "")), float(h.replace("px", "")))
+                    if all(math.isfinite(v) for v in size):
+                        return size
                 except ValueError:
                     pass
             vb = root.get("viewBox", "")
@@ -545,19 +594,28 @@ class IconEditor:
                 parts = vb.replace(",", " ").split()
                 if len(parts) == 4:
                     try:
-                        return (float(parts[2]), float(parts[3]))
+                        size = (float(parts[2]), float(parts[3]))
+                        if all(math.isfinite(v) for v in size):
+                            return size
                     except ValueError:
                         pass
-        except ET.ParseError:
-            pass
+        except (ET.ParseError, OSError, ValueError):
+            pass  # size unknown: the caller falls back to the default scale
         return (0, 0)
 
     @staticmethod
     def _get_image_dimensions(image_path: str) -> Tuple[int, int]:
-        """Return (width, height) of a raster image using sips."""
+        """Return (width, height) of a raster image. PNG and JPEG are read here;
+        other formats need sips, so macOS."""
+        try:
+            with open(image_path, "rb") as f:
+                bitmap = Bitmap(f.read())
+            return (bitmap.width, bitmap.height)
+        except (OSError, ValueError):
+            pass
         try:
             result = subprocess.run(
-                ["sips", "-g", "pixelWidth", "-g", "pixelHeight", image_path],
+                ["/usr/bin/sips", "-g", "pixelWidth", "-g", "pixelHeight", os.path.abspath(image_path)],
                 capture_output=True, text=True,
             )
             if result.returncode == 0:
@@ -576,9 +634,12 @@ class IconEditor:
     def _compute_auto_scale(cls, width: float, height: float) -> float:
         """Compute scale factor so longest dimension maps to AUTO_SCALE_TARGET."""
         longest = max(width, height)
-        if longest <= 0:
+        if not math.isfinite(longest) or longest <= 0:
             return cls.AUTO_SCALE_TARGET / 1024.0
-        return cls.AUTO_SCALE_TARGET / longest
+        # Bounded so a hostile or broken size (1e-300 wide) cannot produce a
+        # scale that overflows or that Icon Composer cannot use. The bounds are
+        # far outside real icons: a 1-pixel SVG gives 768, a 768000-pixel one 0.001.
+        return min(max(cls.AUTO_SCALE_TARGET / longest, 0.001), 1000.0)
 
     def _unique_layer_name(self, base_name: str, asset_ext: str = "") -> str:
         """Return a layer name unique across all groups and asset files.
@@ -631,18 +692,18 @@ class IconEditor:
         else:
             layer_name = self._unique_layer_name(layer_name, ".svg")
 
+        if auto_scale:
+            w, h = self._get_svg_dimensions(svg_path)
+            scale = self._compute_auto_scale(w, h)
+        else:
+            scale = 1.0
+
         asset_name = f"{layer_name}.svg"
         asset_path = os.path.join(self.assets_dir, asset_name)
         shutil.copy(svg_path, asset_path)
 
         if not self.icon_data["groups"]:
             self.icon_data["groups"].append({"layers": []})
-
-        if auto_scale:
-            w, h = self._get_svg_dimensions(svg_path)
-            scale = self._compute_auto_scale(w, h)
-        else:
-            scale = 1.0
 
         layer: Dict[str, Any] = {
             "name": layer_name,
@@ -690,6 +751,10 @@ class IconEditor:
             asset_ext = ".jpg" if src_ext == ".jpeg" else src_ext
         else:
             asset_ext = ".png"
+            if not os.path.exists("/usr/bin/sips"):
+                raise RuntimeError(
+                    f"only PNG and JPEG images can be added here; converting '{src_ext}' files needs macOS"
+                )
 
         if not layer_name:
             base = os.path.splitext(os.path.basename(image_path))[0]
@@ -706,7 +771,7 @@ class IconEditor:
             asset_name = f"{layer_name}.png"
             asset_path = os.path.join(self.assets_dir, asset_name)
             result = subprocess.run(
-                ["sips", "-s", "format", "png", image_path, "--out", asset_path],
+                ["/usr/bin/sips", "-s", "format", "png", os.path.abspath(image_path), "--out", os.path.abspath(asset_path)],
                 capture_output=True, text=True,
             )
             if result.returncode != 0:
@@ -985,8 +1050,7 @@ class IconEditor:
 
     def scale_shift_group(self, group: Union[int, str], scale: float, shift_x: int, shift_y: int):
         """Set position (scale + translation) on a group via position-specializations."""
-        if scale <= 0:
-            raise ValueError(f"Scale must be positive, got {scale}")
+        _validate_scale(scale)
         target = self._get_group(group)
         if target is not None:
             pos_value = {
@@ -1030,6 +1094,48 @@ class IconEditor:
             return target.get("layers", [])
         return []
 
+    @staticmethod
+    def _is_plain_asset_name(name: Any) -> bool:
+        """True when name can only mean a file directly inside Assets/:
+        a non-empty string that is not '.' or '..' and has no '/' or NUL."""
+        return (
+            isinstance(name, str)
+            and name not in ("", ".", "..")
+            and "/" not in name
+            and "\0" not in name
+        )
+
+    def _asset_path_for(self, image_name: Any) -> Optional[str]:
+        """Path of Assets/<image_name> in this bundle, or None when image_name is
+        not a plain file name or Assets is a symbolic link. A bundle may come from
+        someone else, so its image-name must never lead outside Assets/."""
+        if not self.icon_json_path or not self._is_plain_asset_name(image_name):
+            return None
+        assets_dir = os.path.join(os.path.dirname(self.icon_json_path), "Assets")
+        if os.path.islink(assets_dir):
+            return None
+        return os.path.join(assets_dir, image_name)
+
+    def _asset_in_use(self, asset_path: str, except_layer: Dict[str, Any]) -> bool:
+        """True when another layer's image-name names the same file as asset_path.
+        Compared through the file system, since macOS volumes usually ignore case
+        and Unicode normalization ("a.svg" and "A.svg" are one file)."""
+        for group in self.icon_data.get("groups", []):
+            for layer in group.get("layers", []):
+                if layer is except_layer:
+                    continue
+                other_path = self._asset_path_for(layer.get("image-name"))
+                if other_path is None:
+                    continue
+                if other_path == asset_path:
+                    return True
+                try:
+                    if os.path.samefile(other_path, asset_path):
+                        return True
+                except OSError:
+                    pass  # either file is missing: they cannot be the same file
+        return False
+
     def remove_layer(self, layer_ref: Union[int, str], group: Union[int, str] = 1):
         target_group = self._get_group(group)
         if target_group is None:
@@ -1038,12 +1144,19 @@ class IconEditor:
         if layer is None:
             return
         image_name = layer.get("image-name")
-        if image_name and self.icon_json_path:
-            asset_path = os.path.join(
-                os.path.dirname(self.icon_json_path), "Assets", image_name
-            )
-            if os.path.isfile(asset_path):
-                os.remove(asset_path)
+        if image_name:
+            asset_path = self._asset_path_for(image_name)
+            if asset_path is None:
+                print(
+                    f"Warning: not deleting the asset of layer '{layer.get('name')}': "
+                    f"image-name {image_name!r} is not a plain file name in Assets/, "
+                    "or Assets is a link; the layer is still removed",
+                    file=sys.stderr,
+                )
+            elif self._asset_in_use(asset_path, layer):
+                pass  # another layer still draws this file
+            elif os.path.isfile(asset_path):
+                os.remove(asset_path)  # a link here removes only the link
         target_group["layers"] = [l for l in target_group["layers"] if l is not layer]
         self.save()
 
@@ -1060,9 +1173,15 @@ class IconEditor:
         self.save()
 
     def save(self) -> None:
-        if self.icon_json_path:
-            with open(self.icon_json_path, "w") as f:
-                json.dump(self.icon_data, f, indent=2)
+        """Write icon.json through a temporary file in the bundle and an atomic
+        rename, so a failure part way (a value json cannot write, a full disk)
+        leaves the previous icon.json whole, and a symbolic link at icon.json is
+        replaced by a file instead of written through. The old file's mode is kept."""
+        if not self.icon_json_path:
+            return
+        # Serialized first: a NaN or infinity fails here, before anything is touched.
+        text = json.dumps(self.icon_data, indent=2, allow_nan=False)
+        write_text_atomically(self.icon_json_path, text)
 
     def set_supported_platforms(
         self, squares: str, circles: Optional[str] = None

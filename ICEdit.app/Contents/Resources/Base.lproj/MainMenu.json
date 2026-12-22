@@ -40,6 +40,21 @@
           "title": "Install in App...",
           "actionID": "ICEdit.install"
         }
+      },
+      { "type": "Divider" },
+      {
+        "type": "Button",
+        "properties": {
+          "title": "Export Linux Icon (SVG)...",
+          "actionID": "ICEdit.export.linux"
+        }
+      },
+      {
+        "type": "Button",
+        "properties": {
+          "title": "Install Linux Icon in App...",
+          "actionID": "ICEdit.install.linux"
+        }
       }
     ]
   }

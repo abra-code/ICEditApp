@@ -33,6 +33,24 @@ if not composer_app.endswith(".app") or not os.path.isdir(composer_app):
     set_status("Cannot locate Icon Composer.app from %s" % ICTOOL)
     sys.exit(0)
 
+# The button is disabled in the Linux look; this covers a click that was already on its way.
+if get_look() == LINUX_LOOK:
+    set_status("Choose the 26 or 27 look to open the icon in Icon Composer")
+    sys.exit(0)
+
+if would_lose_linux_settings(original_path) or would_lose_linux_settings(get_icon_path()):
+    r = subprocess.run([
+        ALERT_TOOL,
+        "--level", "caution",
+        "--title", "Linux Settings Will Be Lost",
+        "--ok", "Open Anyway",
+        "--cancel", "Cancel",
+        "This icon has its own background settings for Linux. Icon Composer removes them "
+        "when it saves the icon. The layers are not affected."
+    ], capture_output=False)
+    if r.returncode != 0:
+        sys.exit(0)
+
 if is_dirty():
     # Ask user to save before opening
     r = subprocess.run([

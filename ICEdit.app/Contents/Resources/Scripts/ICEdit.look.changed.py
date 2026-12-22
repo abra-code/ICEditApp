@@ -19,6 +19,11 @@ if look not in LOOKS or look == get_look():
     sys.exit(0)
 
 set_look(look)
+apply_look_to_controls()
+if is_bg_selected():
+    show_bg_pane()
+    if look != LINUX_LOOK:
+        populate_bg_pane(load_icon_json(get_icon_path()))
 icon_path = get_icon_path()
 if icon_path:
     render_preview(icon_path)

@@ -91,7 +91,7 @@ PB_SELECTED_LAYER = f"icedit_selected_layer_{DOCUMENT_UUID}"
 PB_SELECTED_TYPE = f"icedit_selected_type_{DOCUMENT_UUID}"    # TYPE_LAYER, TYPE_GROUP, or TYPE_BG
 PB_DIRTY = f"icedit_dirty_{DOCUMENT_UUID}"                    # "1" if working copy has unsaved changes
 PB_PREVIEW_BLOCKED = f"icedit_preview_blocked_{DOCUMENT_UUID}"  # "1" while the No Preview notice is up
-PB_ORIGINAL_HASH = f"icedit_original_hash_{DOCUMENT_UUID}"    # SHA-256 of original file's icon.json at load/save time
+PB_ORIGINAL_HASH = f"icedit_original_hash_{DOCUMENT_UUID}"    # document_hash of the original at load/save time
 PB_LOOK = f"icedit_look_{DOCUMENT_UUID}"                      # one of LOOKS; empty means DEFAULT_LOOK
 PB_CLOSE_AFTER_SAVE = f"icedit_close_after_save_{DOCUMENT_UUID}"  # "1" if save.as was triggered from window close
 
@@ -102,6 +102,8 @@ ID_BTN_REMOVE = 102
 ID_PREVIEW = 200
 ID_PREVIEW_NOTICE = 201     # shown only when Icon Composer is absent
 ID_LOOK = 202
+ID_BTN_COMPOSER = 203
+ID_LINUX_NOTE = 204          # what the Linux look leaves out; hidden when nothing
 ID_STATUS = 399
 ID_BG_FILL = 301
 ID_BG_COLOR1 = 302          # HStack wrapper (show/hide)
@@ -142,13 +144,17 @@ ID_GROUP_SHADOW_OPACITY = 332
 
 # The looks the preview can be drawn in: Icon Composer's design generations, by the
 # value its ictool takes for --design-generation. They are also the picker's tags.
-LOOKS = ("26", "27")
+# "linux" is ICEdit's own: a flat SVG composed by icedit, which needs no Icon Composer.
+LINUX_LOOK = "linux"
+MAX_LINUX_NOTES = 4
+LOOKS = ("26", "27", LINUX_LOOK)
 DEFAULT_LOOK = "27"
 
 # Pane container IDs
 ID_BG_PANE = 500
 ID_LAYER_PANE = 501
 ID_GROUP_PANE = 502
+ID_LINUX_PANE = 503         # the background's settings in the Linux look
 
 DEBUG = False
 
@@ -198,8 +204,14 @@ def show_view(view_id, visible=True, target=None):
 
 
 def show_bg_pane():
-    """Show background settings, hide others."""
-    show_view(ID_BG_PANE, True)
+    """Show the background settings of the window's look, hide others."""
+    linux = get_look() == LINUX_LOOK
+    if linux:
+        # Filled first: a click on a pane still showing old values would apply them.
+        from lib_linuxlook import populate_linux_pane
+        populate_linux_pane(get_icon_path())
+    show_view(ID_BG_PANE, not linux)
+    show_view(ID_LINUX_PANE, linux)
     show_view(ID_LAYER_PANE, False)
     show_view(ID_GROUP_PANE, False)
 
@@ -207,6 +219,7 @@ def show_bg_pane():
 def show_layer_pane():
     """Show layer settings, hide others."""
     show_view(ID_BG_PANE, False)
+    show_view(ID_LINUX_PANE, False)
     show_view(ID_LAYER_PANE, True)
     show_view(ID_GROUP_PANE, False)
 
@@ -214,8 +227,15 @@ def show_layer_pane():
 def show_group_pane():
     """Show group settings, hide others."""
     show_view(ID_BG_PANE, False)
+    show_view(ID_LINUX_PANE, False)
     show_view(ID_LAYER_PANE, False)
     show_view(ID_GROUP_PANE, True)
+
+
+def hide_panes():
+    """Show no settings: nothing is selected."""
+    for pane in (ID_BG_PANE, ID_LINUX_PANE, ID_LAYER_PANE, ID_GROUP_PANE):
+        show_view(pane, False)
 
 
 def set_state(view_id, key, value, target=None):
@@ -320,6 +340,23 @@ def get_look():
 def set_look(look):
     """Remember the look for this document window. Not saved in the icon."""
     pb_set(PB_LOOK, look)
+
+
+# Settings that belong to Apple's rendering and change nothing in the Linux look.
+APPLE_ONLY_CONTROLS = (
+    ID_LAYER_BLEND, ID_LAYER_GLASS,
+    ID_GROUP_BLEND, ID_GROUP_BLUR, ID_GROUP_LIGHTING, ID_GROUP_SPECULAR,
+    ID_GROUP_TRANSLUCENCY, ID_GROUP_SHADOW, ID_GROUP_SHADOW_OPACITY,
+)
+
+
+def apply_look_to_controls():
+    """Enable the controls that have an effect in the window's look."""
+    apple = get_look() != LINUX_LOOK
+    for view_id in APPLE_ONLY_CONTROLS:
+        enable_view(view_id, apple)
+    # Icon Composer deletes an icon's Linux settings when it saves.
+    enable_view(ID_BTN_COMPOSER, apple)
 
 
 def is_group_selected():
@@ -437,6 +474,72 @@ def recheck_preview(icon_path, target_uuid=None):
     return render_preview(icon_path, target_uuid=target_uuid)
 
 
+BLANK_PREVIEW = os.path.join(APP_BUNDLE, "Contents/Resources/Blank.png")
+
+
+def preview_path(uuid, slot, extension):
+    return f"{SCRATCH_DIR}/icedit_preview_{uuid}_{slot}.{extension}"
+
+
+def next_preview_slot(uuid):
+    """The slot to draw the next preview in. Two file names alternate, so ActionUI's
+    Image sees a different path each time."""
+    return 1 - int(pb_get(f"icedit_preview_slot_{uuid}") or "0")
+
+
+def finish_preview_slot(uuid, slot):
+    """The preview in this slot is on screen: remember it and delete the other slot's."""
+    pb_set(f"icedit_preview_slot_{uuid}", str(slot))
+    for extension in ("png", "svg"):
+        try:
+            os.remove(preview_path(uuid, 1 - slot, extension))
+        except OSError:
+            pass
+
+
+def render_linux_preview(icon_path, target_uuid=None):
+    """Compose the icon as the flat SVG a Linux desktop shows, and preview that file:
+    what is on screen is what is exported."""
+    show_view(ID_PREVIEW_NOTICE, False, target=target_uuid)
+    pb_set(PB_PREVIEW_BLOCKED, "")
+
+    uuid = target_uuid or WINDOW_UUID
+    new_slot = next_preview_slot(uuid)
+    svg_path = preview_path(uuid, new_slot, "svg")
+    result = run_icedit("compose_linux", icon_path, "--output", svg_path)
+    if result.returncode != 0 or not os.path.isfile(svg_path):
+        set_status(command_error(result, "The Linux icon could not be composed"),
+                   target=target_uuid)
+        return None
+    if get_look() != LINUX_LOOK:
+        # Another look was chosen while this was drawn; see render_preview.
+        return None
+
+    set_value(ID_PREVIEW, svg_path, target=target_uuid)
+    finish_preview_slot(uuid, new_slot)
+
+    # A view of its own rather than the status line, which the next message replaces:
+    # these stay true for as long as the icon is as it is.
+    notes = [line[len("Warning: "):] for line in result.stderr.splitlines()
+             if line.startswith("Warning: ")]
+    if notes:
+        shown = notes[:MAX_LINUX_NOTES]
+        if len(notes) > len(shown):
+            shown.append(f"... and {len(notes) - len(shown)} more")
+        set_value(ID_LINUX_NOTE, "\n".join(shown), target=target_uuid)
+    show_view(ID_LINUX_NOTE, bool(notes), target=target_uuid)
+    return svg_path
+
+
+def command_error(result, fallback):
+    """The last line an icedit command said about its failure, without "Error: "."""
+    lines = [line for line in (result.stderr or result.stdout or "").splitlines() if line.strip()]
+    if not lines:
+        return fallback
+    last = lines[-1].strip()
+    return last[len("Error: "):] if last.startswith("Error: ") else last
+
+
 def run_ictool(icon_path, png_path, platform, look):
     """Render the icon with ictool in one look. Returns (completed process, whether
     the look was used).
@@ -466,7 +569,11 @@ def run_ictool(icon_path, png_path, platform, look):
 
 def render_preview(icon_path, platform="macOS", target_uuid=None):
     """Render the icon in the window's look and update the preview image."""
+    # Read once: a second read could see another handler's look and ask ictool for "linux".
     look = get_look()
+    if look == LINUX_LOOK:
+        return render_linux_preview(icon_path, target_uuid=target_uuid)
+    show_view(ID_LINUX_NOTE, False, target=target_uuid)
 
     # `not ICTOOL` first, and not merely for brevity: find_icon_composer returns
     # None when nothing was found, and os.path.isfile(None) raises TypeError
@@ -478,6 +585,9 @@ def render_preview(icon_path, platform="macOS", target_uuid=None):
         # is overwritten by the next handler that says anything, which would
         # leave a permanently blank preview with nothing explaining it.
         show_view(ID_PREVIEW_NOTICE, True, target=target_uuid)
+        # The notice does not cover the image: without this the Linux look's picture
+        # stayed under it, labeled 26 or 27.
+        set_value(ID_PREVIEW, BLANK_PREVIEW, target=target_uuid)
         pb_set(PB_PREVIEW_BLOCKED, "1")
         set_status("Icon Composer not installed - preview unavailable",
                    target=target_uuid)
@@ -489,12 +599,8 @@ def render_preview(icon_path, platform="macOS", target_uuid=None):
     pb_set(PB_PREVIEW_BLOCKED, "")
 
     uuid = target_uuid or WINDOW_UUID
-    # Alternate between two filenames so ActionUI.Image sees a different path each time
-    slot_key = f"icedit_preview_slot_{uuid}"
-    cur_slot = int(pb_get(slot_key) or "0")
-    new_slot = 1 - cur_slot
-    png_path = f"{SCRATCH_DIR}/icedit_preview_{uuid}_{new_slot}.png"
-    old_path = f"{SCRATCH_DIR}/icedit_preview_{uuid}_{cur_slot}.png"
+    new_slot = next_preview_slot(uuid)
+    png_path = preview_path(uuid, new_slot, "png")
 
     result, look_used = run_ictool(icon_path, png_path, platform, look)
 
@@ -514,13 +620,7 @@ def render_preview(icon_path, platform="macOS", target_uuid=None):
         if not look_used:
             set_status(f"This Icon Composer cannot draw the {look} look - showing its own",
                        target=target_uuid)
-        pb_set(slot_key, str(new_slot))
-        # Remove the previous preview file
-        try:
-            if os.path.isfile(old_path):
-                os.remove(old_path)
-        except OSError:
-            pass
+        finish_preview_slot(uuid, new_slot)
         return png_path
 
     set_status("No PNG generated", target=target_uuid)
@@ -585,6 +685,18 @@ def parse_fill(fill_value):
     return ("none", "", None)
 
 
+def populate_bg_pane(icon_data):
+    """Fill the background pane from the icon."""
+    bg_type, bg_c1, bg_c2 = parse_fill((icon_data or {}).get("fill"))
+    set_value(ID_BG_FILL, bg_type)
+    set_value(ID_BG_COLOR1_PICKER, color_to_hex(bg_c1))
+    set_value(ID_BG_COLOR2_PICKER, color_to_hex(bg_c2) if bg_c2 else "")
+    show_view(ID_BG_COLOR1, bg_type in ("solid", "auto-gradient", "gradient"))
+    show_view(ID_BG_COLOR2, bg_type == "gradient")
+    set_value(ID_BG_COLOR1_LABEL, "Start" if bg_type == "gradient" else "Color")
+    set_value(ID_BG_COLOR2_LABEL, "Stop")
+
+
 ALERT_TOOL = os.path.join(SUPPORT_PATH, "alert")
 
 
@@ -601,12 +713,41 @@ def file_hash(path):
         return ""
 
 
+LINUX_SETTINGS_FILE = "linux.json"
+
+
+def has_linux_settings(icon_path):
+    """True if the icon carries settings of its own for the Linux look."""
+    return bool(icon_path) and os.path.lexists(os.path.join(icon_path, LINUX_SETTINGS_FILE))
+
+
+def would_lose_linux_settings(icon_path):
+    """True if deleting the icon's linux.json, as Icon Composer does, would change its
+    Linux look. A file left with nothing but its version holds no setting."""
+    if not has_linux_settings(icon_path):
+        return False
+    try:
+        with open(os.path.join(icon_path, LINUX_SETTINGS_FILE), encoding="utf-8") as f:
+            settings = json.load(f)
+    except (OSError, ValueError):
+        return True
+    return not isinstance(settings, dict) or bool(set(settings) - {"version"})
+
+
+def document_hash(icon_path):
+    """Fingerprint an icon's settings: icon.json, and linux.json when it has one.
+    Empty when icon.json cannot be read."""
+    icon_hash = file_hash(os.path.join(icon_path, "icon.json"))
+    if not icon_hash or not has_linux_settings(icon_path):
+        return icon_hash
+    return icon_hash + ":" + file_hash(os.path.join(icon_path, LINUX_SETTINGS_FILE))
+
+
 def store_original_hash():
-    """Compute and store the hash of the original icon.json on disk."""
+    """Compute and store the fingerprint of the original icon on disk."""
     original = get_original_icon_path()
     if original:
-        json_path = os.path.join(original, "icon.json")
-        pb_set(PB_ORIGINAL_HASH, file_hash(json_path))
+        pb_set(PB_ORIGINAL_HASH, document_hash(original))
     else:
         pb_set(PB_ORIGINAL_HASH, "")
 
@@ -771,8 +912,8 @@ def cleanup_state():
     work_dir = f"{SCRATCH_DIR}/icedit_work_{WINDOW_UUID}"
     if os.path.exists(work_dir):
         shutil.rmtree(work_dir)
-    # Remove preview PNGs for this window
-    for f in _glob.glob(f"{SCRATCH_DIR}/icedit_preview_{WINDOW_UUID}_*.png"):
+    # Remove this window's previews
+    for f in _glob.glob(f"{SCRATCH_DIR}/icedit_preview_{WINDOW_UUID}_*"):
         try:
             os.remove(f)
         except OSError:

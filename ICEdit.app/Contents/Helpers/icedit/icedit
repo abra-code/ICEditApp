@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 
 import argparse
+import json
+import logging
 import os
+import sys
 from icon_editor import IconEditor, resolve_color, validate_icon, generate_variants
+from icon_editor import linux_settings
 from icon_editor.core import APPLE_COLORS, CRAYONS_COLORS, WEB_COLORS
 
 
@@ -12,6 +16,67 @@ def parse_ref(value):
         return int(value)
     except ValueError:
         return value
+
+
+def print_warning(message):
+    print(f"Warning: {message}", file=sys.stderr)
+
+
+def compose_linux(args):
+    linux_settings.compose_to_file(args.icon_path, args.output, print_warning)
+    print(f"Composed {args.output} from {args.icon_path}")
+
+
+def linux_templates(args):
+    for name in linux_settings.template_names():
+        print(f"{name}\t{linux_settings.template_title(name)}")
+
+
+def linux_info(args):
+    print(json.dumps(linux_settings.info(args.icon_path), indent=2))
+
+
+def set_linux_template(args):
+    linux_settings.set_template(args.icon_path, args.name)
+    print(f"Linux template set to {args.name} in {args.icon_path}")
+
+
+def set_linux_fill(args):
+    linux_settings.set_fill(args.icon_path, args.fill_type, args.color1, args.color2, args.start, args.stop)
+    print(f"Linux background set to {args.fill_type} in {args.icon_path}")
+
+
+def set_linux_side(args):
+    linux_settings.set_side(args.icon_path, args.side_type, args.color)
+    print(f"Linux tile side set to {args.side_type} in {args.icon_path}")
+
+
+# These report failure by a message on stderr that starts with "Error: ", and exit status 1.
+LINUX_COMMANDS = {
+    "compose_linux": compose_linux,
+    "linux_templates": linux_templates,
+    "linux_info": linux_info,
+    "set_linux_template": set_linux_template,
+    "set_linux_fill": set_linux_fill,
+    "set_linux_side": set_linux_side,
+}
+
+
+class WarningLines(logging.Handler):
+    """What the shared code logs, such as an ambiguous color name, as these commands print it."""
+
+    def emit(self, record):
+        print_warning(record.getMessage())
+
+
+def run_linux_command(args):
+    logging.getLogger().handlers = [WarningLines()]
+    try:
+        LINUX_COMMANDS[args.command](args)
+    except (linux_settings.FlatIconError, OSError, ValueError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    return 0
 
 
 def main():
@@ -202,6 +267,42 @@ def main():
     variants_parser.add_argument("icon_path", help="Path to the icon")
     variants_parser.add_argument("--output", "-o", help="Output directory for variants")
 
+    compose_linux_parser = subparsers.add_parser(
+        "compose_linux", help="Write the icon as one flat SVG for Linux desktops"
+    )
+    compose_linux_parser.add_argument("icon_path", help="Path to the icon")
+    compose_linux_parser.add_argument("--output", "-o", required=True, help="SVG file to write")
+
+    subparsers.add_parser("linux_templates", help="List the tiles for the Linux look: name, tab, title")
+
+    linux_info_parser = subparsers.add_parser("linux_info", help="Print the settings of the Linux look as JSON")
+    linux_info_parser.add_argument("icon_path", help="Path to the icon")
+
+    set_linux_template_parser = subparsers.add_parser(
+        "set_linux_template", help="Choose the tile of the Linux look"
+    )
+    set_linux_template_parser.add_argument("icon_path", help="Path to the icon")
+    set_linux_template_parser.add_argument("name", help="Template name, as linux_templates lists it")
+
+    set_linux_fill_parser = subparsers.add_parser(
+        "set_linux_fill", help="Set the background of the Linux look"
+    )
+    set_linux_fill_parser.add_argument("icon_path", help="Path to the icon")
+    set_linux_fill_parser.add_argument(
+        "fill_type", help="icon (the icon's own background), solid, auto-gradient or gradient"
+    )
+    set_linux_fill_parser.add_argument("color1", nargs="?", default=None, help="First color")
+    set_linux_fill_parser.add_argument("--color2", help="Second color for gradient")
+    set_linux_fill_parser.add_argument("--start", help="Where a gradient starts, X,Y from 0,0 (top left) to 1,1 (default: 0.5,0)")
+    set_linux_fill_parser.add_argument("--stop", help="Where a gradient stops (default: 0.5,1)")
+
+    set_linux_side_parser = subparsers.add_parser(
+        "set_linux_side", help="Set the side of the tile of the Linux look"
+    )
+    set_linux_side_parser.add_argument("icon_path", help="Path to the icon")
+    set_linux_side_parser.add_argument("side_type", help="automatic (darker than the background) or solid")
+    set_linux_side_parser.add_argument("color", nargs="?", default=None, help="Color for solid")
+
     resolve_color_parser = subparsers.add_parser(
         "resolve_color", help="Resolve a color string to Icon Composer format"
     )
@@ -216,6 +317,9 @@ def main():
     if not args.command:
         parser.print_help()
         return
+
+    if args.command in LINUX_COMMANDS:
+        sys.exit(run_linux_command(args))
 
     if args.command == "resolve_color":
         print(resolve_color(args.color))

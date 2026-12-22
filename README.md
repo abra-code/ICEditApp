@@ -30,9 +30,9 @@ ICEdit is built on the [OMC](https://abracode.com) framework with an ActionUI de
 
 The center panel shows a composed layers preview rendered by `ictool` (from Icon Composer.app). The preview refreshes after every change.
 
-The **Look** picker above it draws the icon as macOS 26 or macOS 27 does. The look is a way of viewing the icon, not part of it: it is not saved in the `.icon`, and changing it does not mark the document as changed. An `ictool` from before macOS 27 has one look only, and the status line says so.
+The **Look** picker above it draws the icon as macOS 26, macOS 27 or a Linux desktop shows it. The Linux look needs no Icon Composer (see [Linux Icons](#linux-icons)). The look is a way of viewing the icon, not part of it: it is not saved in the `.icon`, and changing it does not mark the document as changed. An `ictool` from before macOS 27 has one look only, and the status line says so.
 
-If Icon Composer is not installed, the preview area says so - a **No Preview** notice explaining that editing still works and only the composed rendering is unavailable. The notice stays up until the tool is found, rather than being a status-line message that the next action overwrites.
+If Icon Composer is not installed, a window opens in the Linux look, and the 26 and 27 looks say why they are empty - a **No Preview** notice explaining that editing still works and only the composed rendering is unavailable. The notice stays up until the tool is found, rather than being a status-line message that the next action overwrites.
 
 ICEdit looks for `ictool` in `/Applications/Icon Composer.app`, inside `Xcode.app`, and inside whatever Xcode `xcode-select -p` points at. `$ICEDIT_ICTOOL` names the tool outright and overrides the search. An override that points at nothing is honored as "not installed" rather than falling back to the search, since silently rendering with a different tool than the one asked for is the harder failure to notice.
 
@@ -126,6 +126,24 @@ Unlike the Material stage, this one needs the glyphsvg checkout: the fonts need 
 
 ---
 
+## Linux Icons
+
+A Linux desktop shows an app icon from a flat SVG file. In the **Linux** look ICEdit composes that file from the same layers, on a tile of its own, and the preview is exactly the file that is exported. Icon Composer and Xcode are not needed; without Icon Composer a window opens in this look.
+
+Select **Background** in the Linux look to change:
+
+- **Template** - the tile: Rounded Tile or Circle Tile.
+- **Fill** - the icon's own background, a solid color, an automatic gradient, or a gradient with two colors and a direction.
+- **Side** - the edge under the tile: a darker shade of the fill, or a color of its own.
+
+Layers are shared by all looks. Settings that belong to Apple's rendering (glass, blend mode, blur, lighting, shadow and so on) have no effect here, and their controls are disabled; when the icon uses something the flat SVG leaves out, a line under the preview names it.
+
+**File > Export Linux Icon (SVG)...** writes `{icon-name}.svg` to a folder. **File > Install Linux Icon in App...** adds the SVG to an app under the name in its `CFBundleIconFile`, beside the `.icns`, so the icon macOS shows does not change.
+
+The background settings are kept in the icon as `linux.json`. **Icon Composer removes this file when it saves an icon.** ICEdit warns before it opens such an icon there, and the button is disabled in the Linux look.
+
+---
+
 ## Export
 
 **File > Export...** compiles the current icon using `actool` and writes the output to a folder you choose.
@@ -167,6 +185,7 @@ An `.icon` bundle is a directory:
 ```
 MyIcon.icon/
 ├── icon.json       # Icon definition
+├── linux.json      # Background settings for the Linux look (only when set)
 └── Assets/        # Layer source files (SVG, PNG, etc.)
 ```
 

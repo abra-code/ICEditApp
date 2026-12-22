@@ -62,21 +62,15 @@ icon_data = load_icon_json(work_icon)
 if icon_data:
     populate_layer_list(icon_data)
 
+    populate_bg_pane(icon_data)
     show_bg_pane()
-    bg_type, bg_c1, bg_c2 = parse_fill(icon_data.get("fill"))
-    set_value(ID_BG_FILL, bg_type)
-    set_value(ID_BG_COLOR1_PICKER, color_to_hex(bg_c1))
-    if bg_c2:
-        set_value(ID_BG_COLOR2_PICKER, color_to_hex(bg_c2))
-    show_view(ID_BG_COLOR1, bg_type in ("solid", "auto-gradient", "gradient"))
-    show_view(ID_BG_COLOR2, bg_type == "gradient")
-    set_value(ID_BG_COLOR1_LABEL, "Start" if bg_type == "gradient" else "Color")
-    set_value(ID_BG_COLOR2_LABEL, "Stop")
 
     # Hide layer/group panes (no selection)
     show_view(ID_LAYER_PANE, False)
     show_view(ID_GROUP_PANE, False)
     pb_set(PB_SELECTED_LAYER, "")
+    # The pane shown is the background's: without this its changes are not applied
+    pb_set(PB_SELECTED_TYPE, TYPE_BG)
 
     render_preview(work_icon)
 

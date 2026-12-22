@@ -59,6 +59,11 @@
             "NAME": "ICEdit"
         },
         {
+            "COMMAND_ID": "ICEdit.linux.apply",
+            "EXECUTION_MODE": "exe_script_file",
+            "NAME": "ICEdit"
+        },
+        {
             "COMMAND_ID": "ICEdit.look.changed",
             "EXECUTION_MODE": "exe_script_file",
             "NAME": "ICEdit"
@@ -128,6 +133,29 @@
                 "USE_PATH_CACHING": false
             },
             "COMMAND_ID": "ICEdit.install",
+            "EXECUTION_MODE": "exe_script_file",
+            "NAME": "ICEdit"
+        },
+        {
+            "CHOOSE_FOLDER_DIALOG": {
+                "BUTTON_PROMPT": "Export Here",
+                "MESSAGE": "Choose a folder for the Linux icon",
+                "USE_PATH_CACHING": false
+            },
+            "COMMAND_ID": "ICEdit.export.linux",
+            "EXECUTION_MODE": "exe_script_file",
+            "NAME": "ICEdit"
+        },
+        {
+            "CHOOSE_OBJECT_DIALOG": {
+                "ALLOWED_CONTENT_TYPES": [
+                    "com.apple.application-bundle"
+                ],
+                "BUTTON_PROMPT": "Install",
+                "MESSAGE": "Choose an app to add the Linux icon to",
+                "USE_PATH_CACHING": false
+            },
+            "COMMAND_ID": "ICEdit.install.linux",
             "EXECUTION_MODE": "exe_script_file",
             "NAME": "ICEdit"
         },

@@ -435,6 +435,13 @@ check "the override names nothing"          "no" \
 reset_document
 omc_object ""
 omc_run ICEdit.main
+# A window without Icon Composer opens in the Linux look, which ICEdit draws itself.
+check_status "the document opens"           0
+check "in the Linux look"                   "linux"         "$(ui_value $ID_LOOK)"
+check "with a preview and no notice"        "0"             "$(ui_visible $ID_PREVIEW_NOTICE)"
+check "the status line has moved on"        "New icon"      "$(ui_value $ID_STATUS)"
+omc_control "$ID_LOOK" "27"
+omc_run ICEdit.look.changed
 # The assertion this section exists for. render_preview used to test
 # os.path.isfile(ICTOOL) with ICTOOL None, and isfile raises TypeError on None
 # rather than answering False - so the handler died here, taking the document
@@ -442,13 +449,10 @@ omc_run ICEdit.main
 # could never run.
 check_status "the handler still succeeds"   0
 check "the preview notice is shown"         "1"             "$(ui_visible $ID_PREVIEW_NOTICE)"
-# And the status line has already moved on to ICEdit.main's own "New icon",
-# which it writes a few lines after render_preview returns. That is not a bug to
-# fix here - it is the whole reason the notice is a view of its own rather than
-# a status message. Asserted rather than left implied, because if the status
-# line ever DID hold this text the notice would look redundant to the next
-# reader, and it is not.
-check "the status line has moved on"        "New icon"      "$(ui_value $ID_STATUS)"
+# The notice is drawn over the image, not in place of it, so the Linux picture
+# must not stay under it as if it were the 27 look.
+check "over a blank picture"                "$OMC_APP_BUNDLE_PATH/Contents/Resources/Blank.png" \
+    "$(ui_value $ID_PREVIEW)"
 # Editing is unaffected: only the rendered preview needs ictool. A document that
 # opened with no table would be a much larger failure wearing this one's clothes.
 check "the document still opened"           "Untitled"      "$(ui_title)"

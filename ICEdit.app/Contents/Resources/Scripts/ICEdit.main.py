@@ -34,7 +34,10 @@ else:
     pb_set(PB_ICON_PATH, work_icon)
     log(f"New icon: {work_icon}")
 
+# Only the Linux look can be drawn without Icon Composer.
+set_look(DEFAULT_LOOK if ICTOOL else LINUX_LOOK)
 set_value(ID_LOOK, get_look())
+apply_look_to_controls()
 
 icon_data = load_icon_json(work_icon)
 if icon_data:

@@ -163,12 +163,13 @@
                 "title": "Look",
                 "options": [
                   { "title": "26", "tag": "26" },
-                  { "title": "27", "tag": "27" }
+                  { "title": "27", "tag": "27" },
+                  { "title": "Linux", "tag": "linux" }
                 ],
                 "pickerStyle": "segmented",
                 "frame": { "maxWidth": 240.0 },
                 "padding": { "top": 12.0 },
-                "help": "Draw the preview as macOS 26 or macOS 27 does",
+                "help": "Draw the preview as macOS 26, macOS 27 or a Linux desktop shows the icon",
                 "actionID": "ICEdit.look.changed"
               }
             },
@@ -201,6 +202,17 @@
                 }
               ]
             },
+            {
+              "type": "Text",
+              "id": 204,
+              "properties": {
+                "text": "",
+                "font": "caption",
+                "foregroundStyle": "secondary",
+                "padding": { "leading": 16.0, "trailing": 16.0 },
+                "hidden": true
+              }
+            },
             { "type": "Spacer" },
             {
               "type": "HStack",
@@ -221,6 +233,7 @@
                 { "type": "Spacer" },
                 {
                   "type": "Button",
+                  "id": 203,
                   "properties": {
                     "title": "Open in Icon Composer",
                     "controlSize": "small",
@@ -316,6 +329,158 @@
                       ]
                     }
                   ]
+                },
+                { "type": "Spacer" }
+              ]
+            },
+            {
+              "type": "VStack",
+              "id": 503,
+              "properties": {
+                "alignment": "leading",
+                "hidden": true,
+                "spacing": 12.0,
+                "padding": { "top": 12.0, "leading": 12.0, "trailing": 12.0, "bottom": 12.0 }
+              },
+              "children": [
+                {
+                  "type": "GroupBox",
+                  "properties": { "title": "Linux Background" },
+                  "children": [
+                    {
+                      "type": "VStack",
+                      "properties": { "alignment": "leading" },
+                      "children": [
+                        { "type": "Divider", "properties": { "opacity": 0, "frame": { "height": 0 } } },
+                        {
+                          "type": "Form",
+                          "children": [
+                            {
+                              "type": "Picker",
+                              "id": 350,
+                              "properties": {
+                                "title": "Template",
+                                "options": [
+                                  { "title": "Rounded Tile", "tag": "rounded-tile" },
+                                  { "title": "Circle Tile", "tag": "circle-tile" }
+                                ],
+                                "pickerStyle": "menu",
+                                "actionID": "ICEdit.linux.apply"
+                              }
+                            },
+                            {
+                              "type": "Picker",
+                              "id": 351,
+                              "properties": {
+                                "title": "Fill",
+                                "options": [
+                                  { "title": "Same as Icon", "tag": "icon" },
+                                  { "title": "Solid", "tag": "solid" },
+                                  { "title": "Auto Gradient", "tag": "auto-gradient" },
+                                  { "title": "Gradient", "tag": "gradient" }
+                                ],
+                                "pickerStyle": "menu",
+                                "actionID": "ICEdit.linux.apply"
+                              }
+                            },
+                            {
+                              "type": "HStack",
+                              "id": 352,
+                              "properties": { "hidden": true },
+                              "children": [
+                                { "type": "Text", "id": 3521, "properties": { "text": "Color" } },
+                                {
+                                  "type": "ColorPicker",
+                                  "id": 3520,
+                                  "properties": { "selectedColor": "#FFFFFF", "actionID": "ICEdit.linux.apply" }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "HStack",
+                              "id": 353,
+                              "properties": { "hidden": true },
+                              "children": [
+                                { "type": "Text", "properties": { "text": "Stop" } },
+                                {
+                                  "type": "ColorPicker",
+                                  "id": 3530,
+                                  "properties": { "selectedColor": "#FFFFFF", "actionID": "ICEdit.linux.apply" }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "Picker",
+                              "id": 354,
+                              "properties": {
+                                "title": "Direction",
+                                "hidden": true,
+                                "options": [
+                                  { "title": "Top to Bottom", "tag": "down" }
+                                ],
+                                "pickerStyle": "menu",
+                                "actionID": "ICEdit.linux.apply"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "GroupBox",
+                  "properties": { "title": "Side" },
+                  "children": [
+                    {
+                      "type": "VStack",
+                      "properties": { "alignment": "leading" },
+                      "children": [
+                        { "type": "Divider", "properties": { "opacity": 0, "frame": { "height": 0 } } },
+                        {
+                          "type": "Form",
+                          "children": [
+                            {
+                              "type": "Picker",
+                              "id": 355,
+                              "properties": {
+                                "title": "Color",
+                                "options": [
+                                  { "title": "Automatic", "tag": "automatic" },
+                                  { "title": "Custom", "tag": "solid" }
+                                ],
+                                "pickerStyle": "menu",
+                                "actionID": "ICEdit.linux.apply"
+                              }
+                            },
+                            {
+                              "type": "HStack",
+                              "id": 356,
+                              "properties": { "hidden": true },
+                              "children": [
+                                { "type": "Text", "properties": { "text": "Side Color" } },
+                                {
+                                  "type": "ColorPicker",
+                                  "id": 3560,
+                                  "properties": { "selectedColor": "#FFFFFF", "actionID": "ICEdit.linux.apply" }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Text",
+                  "id": 357,
+                  "properties": {
+                    "text": "These settings cannot be changed here: linux.json is damaged or was written by a newer version of ICEdit.",
+                    "font": "caption",
+                    "foregroundStyle": "secondary",
+                    "hidden": true
+                  }
                 },
                 { "type": "Spacer" }
               ]

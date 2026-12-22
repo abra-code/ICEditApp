@@ -15,7 +15,7 @@ def find_icon_composer():
         "/Applications/Xcode.app/Contents/Applications/Icon Composer.app",
     ]
     try:
-        r = subprocess.run(["xcode-select", "-p"], capture_output=True, text=True)
+        r = subprocess.run(["/usr/bin/xcode-select", "-p"], capture_output=True, text=True)
         if r.returncode == 0:
             dev_path = r.stdout.strip()
             if dev_path.endswith("/Developer"):
@@ -32,13 +32,25 @@ def find_icon_composer():
     return None
 
 
-ICTOOL_PATH = find_icon_composer()
+# Found when an export is first asked for, not when the module is imported: ICEdit imports
+# icedit at launch, and Xcode may be installed or moved after that.
+ICTOOL_PATH: Optional[str] = None
+
+
+def _ictool() -> Optional[str]:
+    global ICTOOL_PATH
+    if not ICTOOL_PATH or not os.path.exists(ICTOOL_PATH):
+        ICTOOL_PATH = find_icon_composer()
+    return ICTOOL_PATH
 
 
 def validate_icon(icon_path: str, output_dir: Optional[str] = None) -> Dict[str, Any]:
     """Validate icon by exporting PNGs with ictool. Returns validation results."""
-    if not ICTOOL_PATH or not os.path.exists(ICTOOL_PATH):
+    ictool = _ictool()
+    if not ictool:
         return {"valid": False, "error": "Icon Composer not installed", "exports": []}
+    # Absolute paths, so a name that starts with "-" can never be read as an option.
+    icon_path = os.path.abspath(icon_path)
 
     if output_dir is None:
         output_dir = os.environ.get("TMPDIR", "/tmp")
@@ -66,7 +78,7 @@ def validate_icon(icon_path: str, output_dir: Optional[str] = None) -> Dict[str,
                 try:
                     subprocess.run(
                         [
-                            ICTOOL_PATH,
+                            ictool,
                             icon_path,
                             "--export-image",
                             "--output-file",

@@ -19,7 +19,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple, Union
 from xml.parsers import expat
 
 from icon_editor import svg_geometry as geometry
-from icon_editor.bitmap import Bitmap
+from icon_editor.bitmap import MAX_PIXELS, Bitmap
 from icon_editor.flat_color import Color, hex_text, parse_svg_color
 from icon_editor.svg_geometry import IDENTITY, Bounds, Contour, Matrix, Point, number_text
 from icon_editor.svg_style import StyleSheet, parse_declarations
@@ -32,8 +32,14 @@ MAX_DEPTH = 100
 # libxml2, which librsvg reads SVG with, refuses a file with an attribute of 10 million characters.
 # A bitmap is written in base64, 4 characters for 3 bytes.
 MAX_BITMAP_BYTES = 7000000
+# All the bitmaps of a layer together, counting each time one is drawn. A layer's file holds no
+# more than this; only a bitmap that references draw many times adds up to more.
+MAX_LAYER_BITMAP_BYTES = MAX_FILE_BYTES
 # From this size a bitmap is worth a note
 LARGE_BITMAP_BYTES = 256 * 1024
+# The pixels of bitmaps with see-through parts are read to fill and to trim them, each time one is
+# drawn. This many pixels may be drawn so in one file: as many as the largest bitmap has.
+MAX_SEE_THROUGH_PIXELS = MAX_PIXELS
 MAX_SHAPES = 20000
 # Counted as drawn, so with every repeat by <use>
 MAX_ELEMENTS = 100000
@@ -105,6 +111,15 @@ class Shape:
         """Whether all of the shape lies inside a convex polygon on the canvas."""
         points = [p for c in self.outline if c[1] for p in geometry.flatten(c, self.matrix, tolerance / 10)]
         return geometry.relation(points, polygon, self.stroke_margin(), tolerance) == "inside"
+
+
+@dataclass
+class _Picture:
+    """What an <image> holds, read once however often references draw it."""
+    # Its base64 text until it is first drawn; None when it is not a PNG or JPEG inside the file
+    text: Optional[str]
+    bitmap: Optional[Bitmap] = None
+    problem: str = ""
 
 
 @dataclass
@@ -337,6 +352,8 @@ class ArtworkReader:
         self.sheet = StyleSheet("\n".join(sheets), warn)
         self.gradients: Dict[Tuple[int, float, float, str], Optional[Paint]] = {}
         self.shape_count = 0
+        self.pictures: Dict[ET.Element, _Picture] = {}
+        self.see_through_pixels = 0
 
     def read(self) -> Artwork:
         root = self.root
@@ -659,18 +676,33 @@ class ArtworkReader:
 
     def image(self, element: ET.Element, style: Style, matrix: Matrix, viewport: Tuple[float, float]) -> List[Item]:
         """A PNG or JPEG inside the file. A link to a picture elsewhere is not followed."""
-        match = re.match(r"data:image/(?:png|jpe?g)\s*;\s*base64\s*,", self.href(element)[:100], re.IGNORECASE)
-        if not match:
+        picture = self.pictures.get(element)
+        if picture is None:
+            href = self.href(element)
+            match = re.match(r"data:image/(?:png|jpe?g)\s*;\s*base64\s*,", href[:100], re.IGNORECASE)
+            picture = self.pictures[element] = _Picture(href[match.end():] if match else None)
+        if picture.text is None and picture.bitmap is None and not picture.problem:
             self.warn("an <image> that is not a PNG or JPEG inside the file is not supported, and is not drawn")
             return []
         if style["visibility"] != "visible":
             return []
         self.count_shape()
-        try:
-            bitmap = Bitmap(base64.b64decode("".join(self.href(element)[match.end():].split()), validate=True))
-        except (ValueError, binascii.Error) as error:
-            self.warn("an <image> is not drawn: %s" % error)
+        if picture.text is not None:
+            text, picture.text = picture.text, None
+            try:
+                picture.bitmap = Bitmap(base64.b64decode("".join(text.split()), validate=True))
+            except (ValueError, binascii.Error) as error:
+                picture.problem = "an <image> is not drawn: %s" % error
+        bitmap = picture.bitmap
+        if bitmap is None:
+            self.warn(picture.problem)
             return []
+        if bitmap.pixels_to_read:
+            self.see_through_pixels += bitmap.pixels_to_read
+            if self.see_through_pixels > MAX_SEE_THROUGH_PIXELS:
+                self.warn("an <image> is not drawn: the file's bitmaps with see-through parts hold more than %d million "
+                          "pixels together, counting each time one is drawn" % (MAX_SEE_THROUGH_PIXELS // 1000000))
+                return []
         wide, high = bitmap.turned_size
         width = parse_length(element.get("width"), viewport[0])
         height = parse_length(element.get("height"), viewport[1])
@@ -988,9 +1020,14 @@ def _recolored_bitmap(shape: Shape, bitmap: Bitmap, paint: Paint) -> Shape:
         dx, dy = ends["x2"] - ends["x1"], ends["y2"] - ends["y1"]
         m = shape.matrix
         across, down = dx * m[0] + dy * m[1], dx * m[2] + dy * m[3]
-        size = (across * across + down * down) / (dx * dx + dy * dy)
-        start = geometry.apply(back, (ends["x1"], ends["y1"]))
-        made = bitmap.in_gradient(start, (start[0] + across / size, start[1] + down / size), paint.stops)
+        span, turned = dx * dx + dy * dy, across * across + down * down
+        if span > 0 and turned > 0:
+            size = turned / span
+            start = geometry.apply(back, (ends["x1"], ends["y1"]))
+            made = bitmap.in_gradient(start, (start[0] + across / size, start[1] + down / size), paint.stops)
+        else:
+            # Ends too close to tell apart: one color, the last, as for a gradient whose ends are the same
+            made = bitmap.in_color(paint.stops[-1][1])
     else:
         made = bitmap.in_color(paint)
     return replace(shape, bitmap=made, opacity=1.0)

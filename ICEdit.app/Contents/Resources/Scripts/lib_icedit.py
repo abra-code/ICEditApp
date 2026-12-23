@@ -706,6 +706,37 @@ def parse_fill(fill_value):
     return ("none", "", None)
 
 
+def automatic_colors(color):
+    """The start and stop colors, as hex, that an automatic gradient of a hex color is drawn in."""
+    helper = os.path.join(APP_BUNDLE, "Contents/Helpers/icedit")
+    if helper not in sys.path:
+        sys.path.append(helper)
+    from icon_editor import flat_color, flat_svg
+    base = flat_color.parse_svg_color(color.lower())
+    if base is None:
+        return color, color
+    # A see-through color is seen through at both ends.
+    alpha = color[7:].upper() if len(color) == 9 else ""
+    return tuple(flat_color.hex_text(end).upper() + alpha for end in flat_svg.automatic_colors(base))
+
+
+def colors_for_kind(kind_picker, kind, old_kind, color1, color2):
+    """The two colors a fill starts with when kind_picker changes its kind, from those in the wells.
+
+    A gradient starts as the automatic gradient of the color so far, not as two equal colors.
+    One still in those colors goes back to the color it came from, so that changing the kind
+    back and forth changes nothing. A color just picked in a well stays as it is."""
+    if os.environ.get("OMC_ACTIONUI_TRIGGER_VIEW_ID", "").strip() not in ("", str(kind_picker)):
+        return color1, color2
+    if kind == "gradient" and old_kind != "gradient" and color1:
+        return automatic_colors(color1)
+    if kind in ("solid", "auto-gradient") and old_kind == "gradient" and color2:
+        for color in (color1, color2):
+            if automatic_colors(color) == (color1.upper(), color2.upper()):
+                return color, color2
+    return color1, color2
+
+
 def populate_bg_pane(icon_data):
     """Fill the background pane from the icon."""
     bg_type, bg_c1, bg_c2 = parse_fill((icon_data or {}).get("fill"))

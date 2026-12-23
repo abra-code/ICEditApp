@@ -35,6 +35,8 @@ if is_bg:
     log(f"BG ColorPicker values: fill={bg_fill_type}, color1='{bg_color1}', color2='{bg_color2}'")
 
     old_type, old_c1, old_c2 = parse_fill(icon_data.get("fill"))
+    picked = (bg_color1, bg_color2)
+    bg_color1, bg_color2 = colors_for_kind(ID_BG_FILL, bg_fill_type, old_type, *picked)
 
     needs_update = False
     if bg_fill_type in ("none", "automatic"):
@@ -52,8 +54,13 @@ if is_bg:
             cmd.append(bg_color1)
         elif bg_fill_type == "gradient":
             cmd.extend([bg_color1, "--color2", bg_color2])
-        run_icedit("change_fill", *cmd)
+        written = run_icedit("change_fill", *cmd)
         changed = True
+        # Not after a failed write, or the wells would no longer show the icon. Nor when nothing
+        # was replaced: the user may be dragging in the color panel, already past this color.
+        if written.returncode == 0 and (bg_color1, bg_color2) != picked:
+            set_value(ID_BG_COLOR1_PICKER, bg_color1)
+            set_value(ID_BG_COLOR2_PICKER, bg_color2)
 
     show_view(ID_BG_COLOR1, bg_fill_type in ("solid", "auto-gradient", "gradient"))
     show_view(ID_BG_COLOR2, bg_fill_type == "gradient")
@@ -96,6 +103,8 @@ if layer_name and not is_bg and not is_group:
         old_type, old_c1, old_c2 = parse_fill(layer.get("fill"))
         if "fill" not in layer:
             old_type = "automatic"
+        picked = (layer_color1, layer_color2)
+        layer_color1, layer_color2 = colors_for_kind(ID_LAYER_FILL, layer_fill_type, old_type, *picked)
 
         fill_changed = False
         if layer_fill_type in ("none", "automatic"):
@@ -114,8 +123,11 @@ if layer_name and not is_bg and not is_group:
             elif layer_fill_type == "gradient":
                 cmd.insert(3, layer_color1)
                 cmd.extend(["--color2", layer_color2])
-            run_icedit("change_fill", *cmd)
+            written = run_icedit("change_fill", *cmd)
             changed = True
+            if written.returncode == 0 and (layer_color1, layer_color2) != picked:
+                set_value(ID_LAYER_COLOR1_PICKER, layer_color1)
+                set_value(ID_LAYER_COLOR2_PICKER, layer_color2)
 
         show_view(ID_LAYER_COLOR1, layer_fill_type in ("solid", "auto-gradient", "gradient"))
         show_view(ID_LAYER_COLOR2, layer_fill_type == "gradient")

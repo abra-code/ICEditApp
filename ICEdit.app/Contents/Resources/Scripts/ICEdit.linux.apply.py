@@ -28,6 +28,9 @@ side_color = get_env_value(ID_SIDE_COLOR_PICKER)
 old_type = fill_type_of(info)
 old_color1, old_color2, old_side_color = colors_of(info)
 old_direction = direction_of(info.get("effective_face_fill"))
+# The kind of the fill in use: without one of its own it is the icon's, whose gradient is kept.
+color1, color2 = colors_for_kind(ID_FILL, fill_type, parse_fill(info.get("effective_face_fill"))[0],
+                                 color1, color2)
 
 # Only what differs from the icon is written: every control's value arrives on each
 # change, and an untouched one must not become a setting.

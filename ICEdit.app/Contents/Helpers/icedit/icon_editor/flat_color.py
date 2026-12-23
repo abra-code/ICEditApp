@@ -71,6 +71,12 @@ def icon_color_text(color: Color) -> str:
     return "srgb:%.5f,%.5f,%.5f,%.5f" % color
 
 
+def brightness(color: Color) -> float:
+    """How light color looks, 0 to 1: its relative luminance, without its alpha."""
+    r, g, b = (_to_linear(_clamp(v)) for v in color[:3])
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
 def mix(color: Color, other: Color, amount: float) -> Color:
     """color moved toward other by amount, 0 to 1. The alpha stays."""
     r, g, b = (a + (z - a) * amount for a, z in zip(color[:3], other[:3]))

@@ -75,8 +75,7 @@ def fill_type_of(info):
 
 def colors_of(info):
     """The two face colors and the side color in use, as hex. A solid or automatic
-    fill has one color; the side's stands in for the second, so that changing to a
-    gradient starts from something sensible."""
+    fill has one color; the side's stands in for the second, which is not shown."""
     _, color1, color2 = parse_fill(info.get("effective_face_fill"))
     side = color_to_hex(parse_fill(info.get("effective_side_fill"))[1]) or "#000000"
     return (color_to_hex(color1) or "#FFFFFF", color_to_hex(color2 or "") or side, side)

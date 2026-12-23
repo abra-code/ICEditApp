@@ -5,8 +5,10 @@ The pixels of a JPEG are never read. A JPEG has no transparency, so its colors a
 """
 
 import math
+import re
 import struct
 import zlib
+from functools import lru_cache
 from itertools import accumulate
 from typing import Iterator, List, Optional, Sequence, Tuple
 
@@ -15,7 +17,8 @@ from icon_editor.svg_geometry import Matrix, Point
 PNG_START = b"\x89PNG\r\n\x1a\n"
 JPEG_START = b"\xff\xd8\xff"
 
-# Reading pixels takes about a second for every few million of them
+# Reading pixels takes about a second for every few million of them. A picture in which one color
+# stands for clear counts once for each byte of a pixel, as all of them are read then.
 MAX_PIXELS = 4096 * 4096
 # An alpha up to this is too faint to see
 FAINT = 8
@@ -24,6 +27,14 @@ FAINT = 8
 _PNG_KEPT = {b"IHDR", b"PLTE", b"tRNS", b"gAMA", b"cHRM", b"sRGB", b"iCCP", b"IDAT", b"IEND"}
 _PNG_CHANNELS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
 _PNG_DEPTHS = {0: (1, 2, 4, 8, 16), 2: (8, 16), 3: (1, 2, 4, 8), 4: (8, 16), 6: (8, 16)}
+_PNG_MAX_SIDE = 2 ** 31 - 1
+
+# In the data of a JPEG scan FF comes before a zero, a restart marker or more FF; before anything
+# else it starts the marker that ends the scan
+_JPEG_SCAN_END = re.compile(rb"\xff[^\x00\xd0-\xd7\xff]")
+_JFIF_LENGTH = 14
+
+_OUTLINE_OUT_OF_RANGE = "the outline around the bitmap is out of range"
 
 # (x of the first pixel, y of the first, step in x, step in y) of the passes of an interlaced PNG
 _ADAM7 = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2))
@@ -77,7 +88,8 @@ class Bitmap:
     # Reading files
 
     def _read_png(self, data: bytes) -> None:
-        kept = [PNG_START]
+        # One growing piece, as a file can hold a million small chunks
+        kept = bytearray(PNG_START)
         self._pixel_data: List[bytes] = []
         self._transparency = b""
         position = len(PNG_START)
@@ -89,12 +101,14 @@ class Bitmap:
             if end > len(data):
                 raise BitmapError("the PNG file is cut short")
             body = data[position + 8:end - 4]
-            if first and (kind != b"IHDR" or length != 13):
+            # One header, first. A second one could give another size than the one a viewer goes by.
+            if first != (kind == b"IHDR") or (first and length != 13):
                 raise BitmapError("the PNG file is damaged")
-            first = False
-            if kind == b"IHDR" and length == 13:
-                self.width, self.height, self._depth, self._color_type, _, _, self._interlaced = struct.unpack(">IIBBBBB", body)
-                if self._depth not in _PNG_DEPTHS.get(self._color_type, ()):
+            if first:
+                first = False
+                self.width, self.height, self._depth, self._color_type, packing, filtering, self._interlaced = struct.unpack(">IIBBBBB", body)
+                if (self._depth not in _PNG_DEPTHS.get(self._color_type, ()) or packing or filtering or self._interlaced > 1
+                        or max(self.width, self.height) > _PNG_MAX_SIDE):
                     raise BitmapError("the PNG file is damaged")
             elif kind == b"IDAT":
                 self._pixel_data.append(body)
@@ -103,50 +117,73 @@ class Bitmap:
             elif kind == b"eXIf":
                 self.orientation = _exif_orientation(body)
             if kind in _PNG_KEPT:
-                kept.append(data[position:end])
+                kept += data[position:end]
             ended = kind == b"IEND"
             position = end
         if not ended or not self._pixel_data:
             raise BitmapError("the PNG file is cut short")
-        self.data = b"".join(kept)
+        self.data = bytes(kept)
         if self._color_type not in (4, 6) and not self._transparency:
             self._alpha_known = True
 
     def _read_jpeg(self, data: bytes) -> None:
-        kept = [data[:2]]
+        kept = bytearray(data[:2])
         position = 2
         self.width = self.height = 0
         exif = None
-        while position + 4 <= len(data):
+        in_picture = False
+        while position + 2 <= len(data):
             if data[position] != 0xFF:
-                raise BitmapError("the JPEG file is damaged")
+                break
             marker = data[position + 1]
             if marker == 0xFF:  # filling
                 position += 1
                 continue
+            if marker == 0xD9 and in_picture:
+                # The end of the picture. What follows it, such as a second picture or a film, is left out.
+                kept += data[position:position + 2]
+                self.data = bytes(kept)
+                return
+            if position + 4 > len(data):
+                break
             length = struct.unpack(">H", data[position + 2:position + 4])[0]
             end = position + 2 + length
             if length < 2 or end > len(data):
                 break
             body = data[position + 4:end]
-            if marker == 0xDA:  # the picture itself, up to the end
-                if self.width:
-                    self.data = b"".join(kept) + data[position:]
-                    return
-                break
-            if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC) and len(body) >= 5:
-                self.height, self.width = struct.unpack(">HH", body[1:5])
-            if marker == 0xE1 and body.startswith(b"Exif\0\0") and exif is None:
-                exif = body[6:]
-                self.orientation = _exif_orientation(exif)
-            # Of the application data only JFIF, a color profile and Adobe's color transform matter
-            is_note = 0xE0 <= marker <= 0xEF or marker == 0xFE
-            if not is_note or marker in (0xE0, 0xE2, 0xEE):
-                kept.append(data[position:end])
+            if marker == 0xDA:  # a scan: the picture itself, or a part of it
+                if not self.width:
+                    break
+                in_picture = True
+                after = _JPEG_SCAN_END.search(data, end)
+                if after is None:
+                    break
+                kept += data[position:after.start()]
+                position = after.start()
+                continue
+            if not in_picture:
+                if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC) and len(body) >= 5:
+                    self.height, self.width = struct.unpack(">HH", body[1:5])
+                if marker == 0xE1 and body.startswith(b"Exif\0\0") and exif is None:
+                    exif = body[6:]
+                    self.orientation = _exif_orientation(exif)
+            kept += _jpeg_kept(marker, body, data[position:end])
             position = end
-        raise BitmapError("the JPEG file is damaged")
+        if not in_picture:
+            raise BitmapError("the JPEG file is damaged")
+        # A picture cut short, which viewers show as far as it goes
+        kept += data[position:]
+        self.data = bytes(kept)
 
     # Transparency
+
+    @property
+    def pixels_to_read(self) -> int:
+        """How many pixels are read to tell the picture's see-through parts, and again to fill it or
+        to look outside an outline: none when it is known to be opaque, or is too large to read."""
+        if (self._alpha_known and self._alpha is None) or self._too_large():
+            return 0
+        return self.width * self.height
 
     def alpha(self) -> Optional[List[bytes]]:
         """The alpha of each stored pixel, a row of bytes per line, or None when all are opaque."""
@@ -156,11 +193,24 @@ class Bitmap:
             self._alpha_known = True
         return self._alpha
 
+    def _alpha_bytes(self) -> Sequence[int]:
+        """Where, among the bytes of a pixel, those that tell its alpha are. The bytes of a pixel are
+        stored independently of each other, so only these are read: the high byte of the alpha
+        channel, or all when a color stands for clear."""
+        channels, depth = _PNG_CHANNELS[self._color_type], self._depth
+        if self._color_type in (4, 6):
+            return ((channels - 1) * (depth // 8),)
+        return range(max(1, channels * depth // 8))
+
+    def _too_large(self) -> bool:
+        return self.width * self.height * len(self._alpha_bytes()) > MAX_PIXELS
+
     def _read_alpha(self) -> List[bytes]:
-        if self.width * self.height > MAX_PIXELS:
+        if self._too_large():
             raise BitmapError("the bitmap is too large to read its pixels")
         channels, depth = _PNG_CHANNELS[self._color_type], self._depth
         pixel_bytes = max(1, channels * depth // 8)
+        wanted = self._alpha_bytes()
         passes = [(x, y, dx, dy, (self.width - x + dx - 1) // dx, (self.height - y + dy - 1) // dy)
                   for x, y, dx, dy in (_ADAM7 if self._interlaced else ((0, 0, 1, 1),))]
         passes = [p for p in passes if p[4] > 0 and p[5] > 0]
@@ -171,12 +221,6 @@ class Bitmap:
             raise BitmapError("the PNG file is damaged") from None
         if len(pixels) < expected:
             raise BitmapError("the PNG file is cut short")
-        # The bytes of a pixel are stored independently of each other, so only those that tell the
-        # alpha are read: the high byte of the alpha channel, or all when a color stands for clear
-        if self._color_type in (4, 6):
-            wanted: Sequence[int] = ((channels - 1) * (depth // 8),)
-        else:
-            wanted = range(pixel_bytes)
         if not self._interlaced:
             return [self._row_alpha(lanes, self.width) for lanes in _unfiltered(pixels, 0, passes[0], channels * depth, pixel_bytes, wanted)]
         rows = [bytearray(self.width) for _ in range(self.height)]
@@ -211,6 +255,8 @@ class Bitmap:
 
     def shows_outside(self, polygon: Sequence[Point]) -> bool:
         """Whether anything visible lies outside a convex polygon, given in stored pixels."""
+        if not all(math.isfinite(v) for point in polygon for v in point):
+            raise BitmapError(_OUTLINE_OUT_OF_RANGE)
         rows = self.alpha()
         if rows is None:
             return True
@@ -238,14 +284,18 @@ class Bitmap:
         """The picture's see-through shape in a linear gradient between two points, given in stored
         pixels. Not for an opaque picture."""
         rows = self.alpha() or []
-        steps = 1023
-        colors = [bytes(_byte(v) for v in _color_at(stops, i / steps)) for i in range(steps + 1)]
+        colors = _gradient_colors(tuple((offset, tuple(color)) for offset, color in stops))
+        steps = len(colors) - 1
         channels = [[c[k] for c in colors] for k in range(4)]
         see_through = min(channels[3]) < 255
         dx, dy = stop[0] - start[0], stop[1] - start[1]
         length = dx * dx + dy * dy or 1.0
         across, down = dx / length * steps, dy / length * steps
         begin = ((0.5 - start[0]) * dx + (0.5 - start[1]) * dy) / length * steps
+        # The gradient changes evenly, so with its values at the corners every value in between is a number too
+        corners = [begin + y * down + x * across for y in (0, self.height - 1) for x in (0, self.width - 1)]
+        if not all(math.isfinite(v) for v in corners):
+            raise BitmapError("the gradient across the bitmap is out of range")
         level = abs(across) * self.width < 0.5
         pixels: List[bytes] = []
         alphas: List[bytes] = []
@@ -284,7 +334,31 @@ def _chunk(kind: bytes, body: bytes) -> bytes:
 
 
 def _byte(value: float) -> int:
+    if not math.isfinite(value):
+        raise BitmapError("a color is not a number")
     return min(255, max(0, round(value * 255)))
+
+
+@lru_cache(maxsize=8)
+def _gradient_colors(stops: Tuple[Tuple[float, Rgba], ...]) -> List[bytes]:
+    """The colors along a gradient, in 1024 steps. Kept, as many small bitmaps can share a gradient."""
+    steps = 1023
+    return [bytes(_byte(v) for v in _color_at(stops, i / steps)) for i in range(steps + 1)]
+
+
+def _jpeg_kept(marker: int, body: bytes, segment: bytes) -> bytes:
+    """A segment of a JPEG as it is kept: whole, or nothing of it when it only holds notes. Of the
+    application data only JFIF without its thumbnail, a color profile and Adobe's color transform
+    matter; other data under the same markers is thumbnails, more pictures and editors' notes."""
+    if not (0xE0 <= marker <= 0xEF or marker == 0xFE):
+        return segment
+    if marker == 0xE0 and body.startswith(b"JFIF\0"):
+        if len(body) <= _JFIF_LENGTH:
+            return segment
+        return segment[:2] + struct.pack(">H", _JFIF_LENGTH + 2) + body[:_JFIF_LENGTH - 2] + b"\0\0"
+    if (marker == 0xE2 and body.startswith(b"ICC_PROFILE\0")) or (marker == 0xEE and body.startswith(b"Adobe")):
+        return segment
+    return b""
 
 
 def _times(a: int, b: int) -> int:
@@ -383,4 +457,7 @@ def _span(polygon: Sequence[Point], y: float) -> Tuple[float, float]:
         q = polygon[i - 1]
         if (p[1] <= y) != (q[1] <= y):
             crossings.append(q[0] + (y - q[1]) / (p[1] - q[1]) * (p[0] - q[0]))
+    # Points too far apart for arithmetic give no place; min and max would pass over that
+    if not all(math.isfinite(x) for x in crossings):
+        raise BitmapError(_OUTLINE_OUT_OF_RANGE)
     return (min(crossings), max(crossings)) if crossings else (0.0, 0.0)

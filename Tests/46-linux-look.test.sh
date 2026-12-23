@@ -86,6 +86,10 @@ check "the document has changes"            "1"             "$(dirty)"
 check "the picture changed"                 "yes"           "$([ "$(preview_hash)" != "$picture" ] && echo yes || echo no)"
 adopt_linux_controls
 omc_control "$LINUX_FILL" "gradient"
+omc_run ICEdit.linux.apply
+check "a gradient starts as the icon's automatic one" "#3DA5FF #0088FF" \
+    "$(ui_value "$LINUX_COLOR1") $(ui_value "$LINUX_COLOR2")"
+adopt_linux_controls
 omc_control "$LINUX_COLOR1" "#FF0000"
 omc_control "$LINUX_COLOR2" "#0000FF"
 omc_control "$LINUX_DIRECTION" "down-right"

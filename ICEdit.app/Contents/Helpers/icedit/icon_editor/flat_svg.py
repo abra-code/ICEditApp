@@ -40,9 +40,13 @@ DEFAULT_TEMPLATE = "rounded-tile"
 ARTBOARD = 1024.0
 WHITE_FILL = {"solid": colors.icon_color_text(colors.WHITE)}
 
-# An automatic gradient is this much lighter at the top than its color, and an automatic side this
-# much darker than the bottom of the face.
-FACE_TOP_LIGHTER = 0.18
+# An automatic gradient has its color at the bottom and is this much lighter at the top. A light color,
+# which has little room to get lighter, is at the top and this much darker at the bottom. Icon Composer
+# does the same (measured with its ictool: gray 0.75 gets lighter, 0.78, pure green and cyan darker).
+AUTOMATIC_LIGHTER = 0.24
+AUTOMATIC_DARKER = 0.10
+LIGHT_COLOR = 0.54
+# An automatic side is this much darker than the bottom of the face.
 SIDE_DARKER = 0.45
 
 Warn = Callable[[str], None]
@@ -170,17 +174,24 @@ def icon_background(icon_data: Dict[str, Any]) -> Any:
     return WHITE_FILL if parse_fill(value) is None else value
 
 
-def face_colors(fill: Fill) -> Fill:
-    """fill as the tile's face shows it: an automatic gradient becomes its two colors."""
-    if fill.kind == "automatic-gradient":
-        base = fill.stops[0][1]
-        return Fill("linear-gradient", ((0.0, colors.mix(base, colors.WHITE, FACE_TOP_LIGHTER)), (1.0, base)))
-    return fill
+def automatic_colors(color: Color) -> Tuple[Color, Color]:
+    """The colors an automatic gradient of color is drawn in, at its top and its bottom."""
+    if colors.brightness(color) > LIGHT_COLOR:
+        return color, colors.mix(color, colors.BLACK, AUTOMATIC_DARKER)
+    return colors.mix(color, colors.WHITE, AUTOMATIC_LIGHTER), color
+
+
+def plain_fill(fill: Fill) -> Fill:
+    """fill with an automatic gradient as the two colors it is drawn in."""
+    if fill.kind != "automatic-gradient":
+        return fill
+    top, bottom = automatic_colors(fill.stops[0][1])
+    return Fill("linear-gradient", ((0.0, top), (1.0, bottom)))
 
 
 def automatic_side(face: Fill) -> Any:
     """The side for a face, in icon.json's syntax: the color at the middle of the face's bottom, darker."""
-    color = colors.mix(face_colors(face).color_at((0.5, 1.0)), colors.BLACK, SIDE_DARKER)
+    color = colors.mix(plain_fill(face).color_at((0.5, 1.0)), colors.BLACK, SIDE_DARKER)
     return {"solid": colors.icon_color_text(color)}
 
 
@@ -376,13 +387,18 @@ class LayerComposer:
 
     def recolored(self, items: List[artwork.Item], drawing: artwork.Artwork,
                   fill: Fill) -> Tuple[List[artwork.Item], Optional[artwork.Paint]]:
-        """items in the colors of a layer's fill. An automatic gradient is drawn as its color."""
+        """items in the colors of a layer's fill."""
+        # An automatic gradient is one color, so a see-through one fades the layer as a whole, as a solid does
+        alpha = fill.stops[0][1][3] if fill.kind == "automatic-gradient" else 1.0
+        fill = plain_fill(fill)
         if fill.kind == "linear-gradient":
             bounds = artwork.Artwork(items, drawing.width, drawing.height).painted_bounds()
             if bounds is None:
                 return [], None
-            paint = artwork.gradient_across(bounds, fill.start, fill.stop, fill.stops)
-            return artwork.recolor(items, paint), paint
+            stops = tuple((offset, color[:3] + (1.0,)) for offset, color in fill.stops) if alpha < 1 else fill.stops
+            paint = artwork.gradient_across(bounds, fill.start, fill.stop, stops)
+            shapes = artwork.recolor(items, paint)
+            return ([artwork.Group(alpha, shapes)] if alpha < 1 and shapes else shapes), paint
         color = fill.stops[0][1]
         shapes = artwork.recolor(items, color[:3] + (1.0,))
         # A see-through color goes over the layer as a whole, so overlapping shapes do not show
@@ -394,6 +410,10 @@ class LayerComposer:
         if sizes and max(sizes) > artwork.MAX_BITMAP_BYTES:
             warn(f"not drawn: a bitmap of {max(sizes) / 1e6:.1f} MB is too large for the SVG readers of Linux desktops "
                  f"(at most {artwork.MAX_BITMAP_BYTES / 1e6:.0f} MB)")
+            return []
+        if sum(sizes) > artwork.MAX_LAYER_BITMAP_BYTES:
+            warn(f"not drawn: its bitmaps are {sum(sizes) / (1024 * 1024):.1f} MB together, counting each time one is drawn "
+                 f"(at most {artwork.MAX_LAYER_BITMAP_BYTES // (1024 * 1024)} MB)")
             return []
         if sum(sizes) > artwork.LARGE_BITMAP_BYTES:
             warn(f"its bitmap adds {round(sum(sizes) * 4 / 3 / 1024)} KB to the icon")
@@ -468,8 +488,8 @@ def compose(icon_path: str, warn: Warn, template_name: str = DEFAULT_TEMPLATE, f
     if any(color[3] < 1 for fill in (face, side) for _, color in fill.stops):
         warn("the background is see-through; the tile is drawn opaque")
     template = Template(template_name)
-    template.fill("face-fill", face_colors(face))
-    template.fill("side-fill", face_colors(side))
+    template.fill("face-fill", plain_fill(face))
+    template.fill("side-fill", plain_fill(side))
     LayerComposer(icon, template, warn).draw()
     root = template.root
     names = {"xmlns": artwork.SVG_NAMESPACE}

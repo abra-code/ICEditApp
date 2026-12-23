@@ -181,11 +181,45 @@ check "the color well stayed shown"           "1"           "$(ui_visible $ID_LA
 check "the second stayed hidden"              "0"           "$(ui_visible $ID_LAYER_COLOR2)"
 check "the document became dirty"             "1"           "$(dirty)"
 
-section "5. giving a layer a two-stop gradient"
+section "5. a gradient starts as the automatic gradient of the color so far"
+# The window sends every control's value, so the second well arrives with whatever it held.
+layer_wells() { printf '%s %s' "$(ui_value $ID_LAYER_COLOR1_PICKER)" "$(ui_value $ID_LAYER_COLOR2_PICKER)"; }
+# Selecting the layer again shows its colors in the wells, as picking them did in the window.
+choose_layer_fill() { # <kind>
+    select_layer Circle
+    adopt_layer_controls
+    omc_control "$ID_LAYER_FILL" "$1"
+    omc_trigger "$ID_LAYER_FILL"
+    omc_run ICEdit.settings.apply
+}
 open_sample > /dev/null
 select_layer Circle
 adopt_layer_controls
-omc_control "$ID_LAYER_FILL" "gradient"
+omc_control "$ID_LAYER_FILL" "auto-gradient"
+omc_control "$ID_LAYER_COLOR1_PICKER" "#996633"
+omc_control "$ID_LAYER_COLOR2_PICKER" "#996633"
+omc_run ICEdit.settings.apply
+choose_layer_fill gradient
+check_status "the handler succeeded"          0
+check "a dark color is the stop"              "#B18B64 #996633" "$(layer_wells)"
+check "the second well came out"              "1"           "$(ui_visible $ID_LAYER_COLOR2)"
+check "and the labels became ends of a run"   "Start"       "$(ui_value $ID_LAYER_COLOR1_LABEL)"
+select_layer Circle
+check "the icon has the same two"             "gradient #B18B64 #996633" "$(ui_value $ID_LAYER_FILL) $(layer_wells)"
+choose_layer_fill solid
+check "back to one color, it is the first one" "#996633"    "$(ui_value $ID_LAYER_COLOR1_PICKER)"
+adopt_layer_controls
+omc_control "$ID_LAYER_COLOR1_PICKER" "#FFFFFF"
+omc_run ICEdit.settings.apply
+choose_layer_fill gradient
+check "a light color is the start"            "#FFFFFF #E6E6E6" "$(layer_wells)"
+choose_layer_fill auto-gradient
+check "and comes back too"                    "#FFFFFF"     "$(ui_value $ID_LAYER_COLOR1_PICKER)"
+
+section "6. giving a layer a two-stop gradient of its own"
+choose_layer_fill gradient
+select_layer Circle
+adopt_layer_controls
 omc_control "$ID_LAYER_COLOR1_PICKER" "#FF0000"
 omc_control "$ID_LAYER_COLOR2_PICKER" "#0000FF"
 omc_run ICEdit.settings.apply
@@ -193,22 +227,25 @@ omc_run ICEdit.settings.apply
 # the pane has no control for and icedit supplies.
 check "both stops were written" '{"linear-gradient":["extended-srgb:1.00000,0.00000,0.00000,1.00000","extended-srgb:0.00000,0.00000,1.00000,1.00000"],"orientation":{"start":{"x":0.5,"y":0},"stop":{"x":0.5,"y":1}}}' \
                                                             "$(icon_layer_key "$(work_icon)" Circle fill)"
-check "the second well came out"              "1"           "$(ui_visible $ID_LAYER_COLOR2)"
-check "and the labels became ends of a run"   "Start"       "$(ui_value $ID_LAYER_COLOR1_LABEL)"
+choose_layer_fill solid
+check "back to one color, it is the start"    "#FF0000"     "$(ui_value $ID_LAYER_COLOR1_PICKER)"
 
-section "6. a gradient with only one color set is not applied"
-# The guard is "and layer_color2" - a half-filled gradient must not reach
-# icedit, which would write a one-element linear-gradient. Section 5 is the
-# positive control for the same two lines.
+section "6b. a gradient without a color is not applied"
 open_sample > /dev/null
 select_layer Circle
 adopt_layer_controls
 omc_control "$ID_LAYER_FILL" "gradient"
-omc_control "$ID_LAYER_COLOR1_PICKER" "#FF0000"
+omc_control "$ID_LAYER_COLOR1_PICKER" ""
 omc_control "$ID_LAYER_COLOR2_PICKER" ""
 omc_run ICEdit.settings.apply
 check "the layer kept no fill at all"         ""            "$(icon_layer_key "$(work_icon)" Circle fill)"
 check "and the document stays clean"          ""            "$(dirty)"
+omc_control "$ID_LAYER_COLOR1_PICKER" "#FF0000"
+omc_control "$ID_LAYER_COLOR2_PICKER" "#0000FF"
+omc_trigger "$ID_LAYER_COLOR1_PICKER"
+omc_run ICEdit.settings.apply
+select_layer Circle
+check "colors picked after the kind stay as picked" "gradient #FF0000 #0000FF" "$(ui_value $ID_LAYER_FILL) $(layer_wells)"
 
 section "7. scale and shift"
 open_sample > /dev/null
@@ -283,6 +320,15 @@ check "the document fill was rewritten"       '{"solid":"extended-srgb:0.06275,0
                                                             "$(icon_fill "$(work_icon)")"
 check "the layers were left alone"            "2"           "$(icon_layer_count "$(work_icon)")"
 check "the document became dirty"             "1"           "$(dirty)"
+
+section "12b. the background's gradient starts the same way"
+select_background
+adopt_background_controls
+omc_control "$ID_BG_FILL" "gradient"
+omc_trigger "$ID_BG_FILL"
+omc_run ICEdit.settings.apply
+check "from the solid color so far"           "#494949 #101010" \
+    "$(ui_value $ID_BG_COLOR1_PICKER) $(ui_value $ID_BG_COLOR2_PICKER)"
 
 section "13. clearing the background's fill"
 select_background

@@ -3,11 +3,15 @@
   <defs>
     <linearGradient id="face-fill" x1="0.5" y1="0" x2="0.5" y2="1">
       <stop offset="0" stop-color="#ffffff" />
-      <stop offset="1" stop-color="#ffffff" />
+      <stop offset="1" stop-color="#e6e6e6" />
     </linearGradient>
     <linearGradient id="side-fill" x1="0.5" y1="0" x2="0.5" y2="1">
-      <stop offset="0" stop-color="#8c8c8c" />
-      <stop offset="1" stop-color="#8c8c8c" />
+      <stop offset="0" stop-color="#7e7e7e" />
+      <stop offset="1" stop-color="#7e7e7e" />
+    </linearGradient>
+    <linearGradient id="layer-1-gradient-1" gradientUnits="userSpaceOnUse" x1="384" y1="0" x2="384" y2="768">
+      <stop offset="0" stop-color="#3da5ff" />
+      <stop offset="1" stop-color="#0088ff" />
     </linearGradient>
   </defs>
   <rect id="tile-side" x="40" y="56" width="944" height="944" rx="189" fill="url(#side-fill)" />
@@ -15,7 +19,7 @@
   <g id="layers" transform="translate(40, 24) scale(0.921875)">
     <g id="group-1">
       <g id="layer-1" transform="translate(70.4, 70.4) scale(1.15)">
-        <path d="M 384.00 563.70 L 680.99 332.93 L 747.19 281.85 L 384.00 0.00 L 20.81 281.85 L 87.01 332.93 Z M 384.00 667.74 L 87.01 435.07 L 20.81 486.15 L 384.00 768.00 L 747.19 486.15 L 680.99 435.07 Z" fill="#0088ff" />
+        <path d="M 384.00 563.70 L 680.99 332.93 L 747.19 281.85 L 384.00 0.00 L 20.81 281.85 L 87.01 332.93 Z M 384.00 667.74 L 87.01 435.07 L 20.81 486.15 L 384.00 768.00 L 747.19 486.15 L 680.99 435.07 Z" fill="url(#layer-1-gradient-1)" />
       </g>
     </g>
   </g>

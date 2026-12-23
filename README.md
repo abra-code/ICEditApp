@@ -150,6 +150,10 @@ On Linux ICEdit has the Linux look only. It opens, edits and saves the same `.ic
 
 A `.icon` and an app are plain folders on Linux, so **Open** and **Install Linux Icon in App** ask for a folder.
 
+### Installing on Linux
+
+ICEdit runs on Debian 13, Ubuntu 26.04 and Fedora 45 or newer, on x86_64 and aarch64. Download `ICEdit-<version>-linux-<arch>.tar.gz` from the release, unpack it and run `./install.sh`. It installs the Command Workshop engine packages when they are missing (with apt or dnf; `sudo` asks for your password), copies ICEdit.app to `~/Applications` and adds it to the app list.
+
 ---
 
 ## Export
@@ -250,6 +254,8 @@ appletbuilder test ICEdit.app
 ```
 
 The script puts in the Python version of `glyphsvg`, the Material Symbols and Symbol Fonts resources, and [fontTools](https://github.com/fonttools/fonttools), downloaded from PyPI and checked against a pinned SHA-256. Before it changes the app, it draws one symbol of Material Symbols and one of each set with them. It removes the SF Symbols data, so use it on a checkout or a copy made for Linux; it refuses an app that has the Mac engine.
+
+The release archives are made on GitHub by the **Release** workflow (`.github/workflows/release.yml`), started by hand with a tag. It runs the same steps for both architectures, then installs each archive on the three systems. The `glyphsvg` commit and the Command Workshop version it uses are set at the top of the file.
 
 ---
 

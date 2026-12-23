@@ -32,9 +32,8 @@ MAX_DEPTH = 100
 # libxml2, which librsvg reads SVG with, refuses a file with an attribute of 10 million characters.
 # A bitmap is written in base64, 4 characters for 3 bytes.
 MAX_BITMAP_BYTES = 7000000
-# All the bitmaps of a layer together, counting each time one is drawn. A layer's file holds no
-# more than this; only a bitmap that references draw many times adds up to more.
-MAX_LAYER_BITMAP_BYTES = MAX_FILE_BYTES
+# All the layers of an icon together, as they are written
+MAX_LAYERS_BYTES = 16 * 1024 * 1024
 # From this size a bitmap is worth a note
 LARGE_BITMAP_BYTES = 256 * 1024
 # The pixels of bitmaps with see-through parts are read to fill and to trim them, each time one is

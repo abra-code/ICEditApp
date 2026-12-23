@@ -609,7 +609,7 @@ class IconEditor:
         other formats need sips, so macOS."""
         try:
             with open(image_path, "rb") as f:
-                bitmap = Bitmap(f.read())
+                bitmap = Bitmap(f.read(), any_size=True)
             return (bitmap.width, bitmap.height)
         except (OSError, ValueError):
             pass

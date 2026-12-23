@@ -270,6 +270,26 @@ def _indent(element: ET.Element, line: str) -> None:
         element[-1].tail = line
 
 
+def _depth(root: ET.Element, target: ET.Element) -> int:
+    """How many elements hold target, from root down; 0 when it is root or not in it."""
+    for child in root:
+        if child is target:
+            return 1
+        found = _depth(child, target)
+        if found:
+            return found + 1
+    return 0
+
+
+def _written_size(element: ET.Element, depth: int) -> int:
+    """The bytes element takes in the file, at that depth in it, with the lines _indent gives it
+    there, which a deeply nested layer can take more of than of its own elements."""
+    line = "\n" + "  " * depth
+    _indent(element, line)
+    element.tail = line
+    return len(ET.tostring(element, encoding="utf-8"))
+
+
 # The layers
 
 class LayerComposer:
@@ -282,6 +302,10 @@ class LayerComposer:
         self.macos = lists_macos(icon.icon_data)
         self.tile_edge = template.tile_edge()
         self.layer_count = 0
+        self.layers_bytes = 0
+        # A layer is written into a group in the template's layers, a gradient into its defs
+        self.layer_depth = _depth(template.root, template.layers) + 2
+        self.gradient_depth = _depth(template.root, template.defs) + 1
 
     def draw(self) -> None:
         groups = self.icon.icon_data.get("groups", [])
@@ -383,7 +407,16 @@ class LayerComposer:
         if transform:
             element.set("transform", transform)
         self.set_opacity(element, layer, name)
-        artwork.ArtworkWriter(identifier, self.template.defs).write(items, element, canvas_paint)
+        defs = self.template.defs
+        first_def = len(defs)
+        artwork.ArtworkWriter(identifier, defs).write(items, element, canvas_paint)
+        size = _written_size(element, self.layer_depth) + sum(
+            _written_size(gradient, self.gradient_depth) for gradient in defs[first_def:])
+        if self.has_room(size, warn):
+            self.layers_bytes += size
+        else:
+            parent.remove(element)
+            del defs[first_def:]
 
     def recolored(self, items: List[artwork.Item], drawing: artwork.Artwork,
                   fill: Fill) -> Tuple[List[artwork.Item], Optional[artwork.Paint]]:
@@ -404,16 +437,23 @@ class LayerComposer:
         # A see-through color goes over the layer as a whole, so overlapping shapes do not show
         return ([artwork.Group(color[3], shapes)] if color[3] < 1 and shapes else shapes), None
 
+    def has_room(self, size: int, warn: Warn) -> bool:
+        """Whether size more bytes of layers fit into the icon."""
+        if self.layers_bytes + size <= artwork.MAX_LAYERS_BYTES:
+            return True
+        warn(f"not drawn: with it the icon's layers take {(self.layers_bytes + size) / (1024 * 1024):.1f} MB "
+             f"(at most {artwork.MAX_LAYERS_BYTES // (1024 * 1024)} MB)")
+        return False
+
     def checked_bitmaps(self, items: List[artwork.Item], warn: Warn) -> List[artwork.Item]:
-        """items without bitmaps too large for the desktops' SVG readers, with a note on large ones."""
+        """items, or none when their bitmaps are too large for the desktops' SVG readers or for the room
+        left in the icon, with a note on large ones."""
         sizes = [len(shape.bitmap.data) for shape in artwork.all_shapes(items) if shape.bitmap is not None]
         if sizes and max(sizes) > artwork.MAX_BITMAP_BYTES:
             warn(f"not drawn: a bitmap of {max(sizes) / 1e6:.1f} MB is too large for the SVG readers of Linux desktops "
                  f"(at most {artwork.MAX_BITMAP_BYTES / 1e6:.0f} MB)")
             return []
-        if sum(sizes) > artwork.MAX_LAYER_BITMAP_BYTES:
-            warn(f"not drawn: its bitmaps are {sum(sizes) / (1024 * 1024):.1f} MB together, counting each time one is drawn "
-                 f"(at most {artwork.MAX_LAYER_BITMAP_BYTES // (1024 * 1024)} MB)")
+        if not self.has_room(sum(sizes) * 4 // 3, warn):
             return []
         if sum(sizes) > artwork.LARGE_BITMAP_BYTES:
             warn(f"its bitmap adds {round(sum(sizes) * 4 / 3 / 1024)} KB to the icon")

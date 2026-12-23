@@ -20,6 +20,8 @@ JPEG_START = b"\xff\xd8\xff"
 # Reading pixels takes about a second for every few million of them. A picture in which one color
 # stands for clear counts once for each byte of a pixel, as all of them are read then.
 MAX_PIXELS = 4096 * 4096
+# The desktop that shows an icon decodes its bitmaps in full, however small their files are
+MAX_SIDE = 8192
 # An alpha up to this is too faint to see
 FAINT = 8
 
@@ -49,7 +51,8 @@ class BitmapError(ValueError):
 class Bitmap:
     """A PNG or JPEG picture. width and height count its stored pixels, before orientation."""
 
-    def __init__(self, data: bytes):
+    def __init__(self, data: bytes, any_size: bool = False):
+        """any_size takes a bitmap of more than MAX_SIDE pixels, whose size alone is wanted."""
         self.orientation = 1
         # The alpha of each pixel, row by row, once read; None for a picture with no see-through part
         self._alpha: Optional[List[bytes]] = None
@@ -65,6 +68,8 @@ class Bitmap:
             raise BitmapError("only PNG and JPEG bitmaps are supported")
         if self.width < 1 or self.height < 1:
             raise BitmapError("the bitmap has no size")
+        if max(self.width, self.height) > MAX_SIDE and not any_size:
+            raise BitmapError("the bitmap is %d by %d pixels, larger than %d by %d" % (self.width, self.height, MAX_SIDE, MAX_SIDE))
 
     @property
     def turned_size(self) -> Tuple[int, int]:
@@ -117,7 +122,9 @@ class Bitmap:
             elif kind == b"eXIf":
                 self.orientation = _exif_orientation(body)
             if kind in _PNG_KEPT:
-                kept += data[position:end]
+                kept += data[position:end - 4]
+                # Its own checksum, as macOS shows a file with a wrong one and libpng refuses it
+                kept += struct.pack(">I", zlib.crc32(body, zlib.crc32(kind)))
             ended = kind == b"IEND"
             position = end
         if not ended or not self._pixel_data:

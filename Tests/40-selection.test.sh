@@ -134,7 +134,7 @@ apple_check "a missing blend means normal"          "normal"      "$(ui_value $I
 check "a missing hidden means visible"        "true"        "$(ui_value $ID_LAYER_VISIBLE)"
 # glass IS present in the fixture and is true; the default when absent is also
 # true, which is why section 5 sets it false to tell them apart.
-apple_check "glass is on"                           "true"        "$(ui_value $ID_LAYER_GLASS)"
+check "glass is on"                           "true"        "$(ui_value $ID_LAYER_GLASS)"
 check "and no color well is shown"            "0"           "$(ui_visible $ID_LAYER_COLOR1)"
 
 section "5. a layer that spells its keys out reads them back"
@@ -148,7 +148,7 @@ check "converted to hex"                      "#4080C0"     "$(ui_value $ID_LAYE
 check "one well is shown for a solid"         "1"           "$(ui_visible $ID_LAYER_COLOR1)"
 check "and only one"                          "0"           "$(ui_visible $ID_LAYER_COLOR2)"
 apple_check "the blend mode"                        "plus-darker" "$(ui_value $ID_LAYER_BLEND)"
-apple_check "glass off means off"                   "false"       "$(ui_value $ID_LAYER_GLASS)"
+check "glass off means off"                   "false"       "$(ui_value $ID_LAYER_GLASS)"
 check "hidden true means not visible"         "false"       "$(ui_value $ID_LAYER_VISIBLE)"
 check "the scale"                             "3.5"         "$(ui_value $ID_LAYER_SCALE)"
 check "the horizontal shift"                  "7"           "$(ui_value $ID_LAYER_SHIFT_X)"
@@ -174,7 +174,9 @@ apple_check "blend mode"                            "normal"      "$(ui_value $I
 apple_check "blur"                                  "0.0"         "$(ui_value $ID_GROUP_BLUR)"
 apple_check "lighting"                              "individual"  "$(ui_value $ID_GROUP_LIGHTING)"
 apple_check "specular"                              "true"        "$(ui_value $ID_GROUP_SPECULAR)"
-apple_check "translucency"                          "1.0"         "$(ui_value $ID_GROUP_TRANSLUCENCY)"
+# A group without the key fades by 0.3 in Icon Composer
+check "translucency is on"                    "true"        "$(ui_value $ID_GROUP_TRANSLUCENCY_ON)"
+check "by its default amount"                 "0.3"         "$(ui_value $ID_GROUP_TRANSLUCENCY)"
 apple_check "shadow kind"                           "none"        "$(ui_value $ID_GROUP_SHADOW)"
 apple_check "shadow opacity"                        "0.5"         "$(ui_value $ID_GROUP_SHADOW_OPACITY)"
 check "visibility"                            "true"        "$(ui_value $ID_GROUP_VISIBLE)"
@@ -191,9 +193,8 @@ apple_check "blend mode"                            "multiply"    "$(ui_value $I
 apple_check "blur"                                  "0.25"        "$(ui_value $ID_GROUP_BLUR)"
 apple_check "lighting"                              "combined"    "$(ui_value $ID_GROUP_LIGHTING)"
 apple_check "specular"                              "false"       "$(ui_value $ID_GROUP_SPECULAR)"
-# Translucency is a nested {enabled, value}: with enabled false the VALUE is
-# ignored and the control reads 1.0, which is why the fixture enables it.
-apple_check "translucency"                          "0.75"        "$(ui_value $ID_GROUP_TRANSLUCENCY)"
+check "translucency"                          "true 0.75" \
+    "$(ui_value $ID_GROUP_TRANSLUCENCY_ON) $(ui_value $ID_GROUP_TRANSLUCENCY)"
 apple_check "shadow kind"                           "neutral"     "$(ui_value $ID_GROUP_SHADOW)"
 apple_check "shadow opacity"                        "0.3"         "$(ui_value $ID_GROUP_SHADOW_OPACITY)"
 # Group visibility and position are per-idiom specializations rather than plain

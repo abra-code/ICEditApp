@@ -175,16 +175,16 @@ if layer_name and not is_bg and not is_group:
                        "--group", str(gi))
             changed = True
 
-        if not ON_LINUX:
-            # Glass
-            glass_val = get_env_value(ID_LAYER_GLASS)
-            log(f"Glass: env='{glass_val}' layer.glass={layer.get('glass', False)}")
-            glass = glass_val.lower() in ("true", "1", "yes")
-            if glass != layer.get("glass", True):
-                run_icedit("set_glass", icon_path, str(li), "true" if glass else "false",
-                           "--group", str(gi))
-                changed = True
+        # Glass
+        glass_val = get_env_value(ID_LAYER_GLASS)
+        log(f"Glass: env='{glass_val}' layer.glass={layer.get('glass', False)}")
+        glass = glass_val.lower() in ("true", "1", "yes")
+        if glass != layer.get("glass", True):
+            run_icedit("set_glass", icon_path, str(li), "true" if glass else "false",
+                       "--group", str(gi))
+            changed = True
 
+        if not ON_LINUX:
             # Blend mode
             blend = get_env_value(ID_LAYER_BLEND) or "normal"
             old_blend = layer.get("blend-mode", "normal")
@@ -220,6 +220,21 @@ if is_group:
             run_icedit("set_group_opacity", icon_path, gi, opacity)
             changed = True
 
+        # Translucency
+        old_translucent, old_amount = group_translucency(group)
+        translucent = get_env_value(ID_GROUP_TRANSLUCENCY_ON).lower() in ("true", "1", "yes")
+        try:
+            amount = max(0.0, min(1.0, float(get_env_value(ID_GROUP_TRANSLUCENCY))))
+        except ValueError:
+            amount = old_amount
+        if (translucent, amount) != (old_translucent, old_amount):
+            # Setting an amount turns translucency on; "off" keeps the amount that is in the
+            # file, so the amount goes first: a group without the key has none there
+            run_icedit("change_translucency", icon_path, gi, amount)
+            if not translucent:
+                run_icedit("change_translucency", icon_path, gi, "off")
+            changed = True
+
         if not ON_LINUX:
             # Blend mode
             blend = get_env_value(ID_GROUP_BLEND) or "normal"
@@ -253,20 +268,6 @@ if is_group:
                            "true" if specular else "false")
                 changed = True
 
-            # Translucency
-            try:
-                translucency_val = float(get_env_value(ID_GROUP_TRANSLUCENCY) or "1.0")
-                translucency_val = max(0.0, min(1.0, translucency_val))
-            except ValueError:
-                translucency_val = 1.0
-
-            current_translucency = group.get("translucency", {})
-            current_value = current_translucency.get("value", 1.0) if current_translucency.get("enabled") else 1.0
-
-            if translucency_val != current_value:
-                run_icedit("change_translucency", icon_path, gi, translucency_val)
-                changed = True
-
             # Shadow
             shadow_kind = get_env_value(ID_GROUP_SHADOW)
             try:
@@ -277,7 +278,7 @@ if is_group:
             log(f"Shadow values: kind={shadow_kind}, opacity={shadow_opacity}")
 
             # Compared field by field against the same defaults the pane shows for
-            # a group with no shadow key, the way translucency is compared above.
+            # a group with no shadow key.
             # Comparing the two dicts whole meant a group without a shadow could
             # never match, because {} is not {"kind": "none", "opacity": 0.5} - and
             # those two values are the pane's OWN defaults, pushed into the

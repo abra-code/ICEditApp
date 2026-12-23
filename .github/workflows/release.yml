@@ -3,7 +3,7 @@
 #
 #   prepare  reads the version and the commit of the ref.
 #   helpers  puts what this repository does not hold into ICEdit.app, once for both architectures, with
-#            Distribution/update_linux_helpers.py: glyphsvg.py from the glyphsvg commit pinned below,
+#            Distribution/update_linux_helpers.py: glyphsvg.py from the glyphsvg tag pinned below,
 #            the symbol fonts, which glyphsvg's scripts download from their publishers, and fontTools
 #            (its version and checksum are pinned in the script). None of it is a compiled program.
 #   build    on each architecture, in a Fedora container: downloads the released Linux AppletBuilder of
@@ -20,7 +20,7 @@
 #   attach   with "attach": uploads the archives and their .sha256 files to the GitHub release of the
 #            tag, which must exist; files of the same name are replaced.
 #
-# The ref is a tag such as v2.1, which must be "v" and ICEdit.app's CFBundleVersion, or a branch for a
+# The ref is a tag such as v3.0.0, which must be "v" and ICEdit.app's CFBundleVersion, or a branch for a
 # trial (which cannot be attached). The macOS build is made, signed and notarized on a Mac, and
 # uploaded by hand.
 
@@ -30,7 +30,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: 'Tag to build, such as v2.1 (it must match ICEdit.app''s CFBundleVersion), or a branch for a trial'
+        description: 'Tag to build, such as v3.0.0 (it must match ICEdit.app''s CFBundleVersion), or a branch for a trial'
         required: true
         type: string
       attach:
@@ -56,8 +56,8 @@ env:
   COMMAND_WORKSHOP_VERSION: '6.0.1'
   APPLETBUILDER_SHA256_X86_64: 'a300521f38f089b6ce2efeeffc351bd691162fce7820ba5541e2af2f7d1669fc'
   APPLETBUILDER_SHA256_AARCH64: 'c5fbc8019a7110ba5e258a88d98f56d25d90658b08e3fb148cea1c21fb57eeb0'
-  # The commit of https://github.com/abra-code/glyphsvg whose glyphsvg.py and font lists ICEdit bundles.
-  GLYPHSVG_COMMIT: '4ab3bce128e3d293b71baee5d73c43dcf9b3042f'
+  # The tag of https://github.com/abra-code/glyphsvg whose glyphsvg.py and font lists ICEdit bundles.
+  GLYPHSVG_TAG: '1.2.0'
 
 jobs:
   prepare:
@@ -128,7 +128,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: abra-code/glyphsvg
-          ref: ${{ env.GLYPHSVG_COMMIT }}
+          ref: refs/tags/${{ env.GLYPHSVG_TAG }}
           path: glyphsvg
           persist-credentials: false
 

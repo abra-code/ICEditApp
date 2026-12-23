@@ -52,9 +52,12 @@ apple_check "the old preview was deleted"         "no"            "$([ -e "$png_
 check "the document is still clean"         ""              "$(dirty)"
 check "no Linux settings were written"      "NOFILE"        "$(linux_setting template)"
 apple_check "Open in Icon Composer is disabled"   "0"             "$(ui_enabled "$ID_BTN_COMPOSER")"
-apple_check "and so is Glass"                     "0"             "$(ui_enabled "$ID_LAYER_GLASS")"
+apple_check "and so is Blend"                     "0"             "$(ui_enabled "$ID_LAYER_BLEND")"
+# These change the Linux drawing too, so nothing may ever have disabled them
+check "Glass and Translucency are not"      "" \
+    "$(ui_enabled "$ID_LAYER_GLASS")$(ui_enabled "$ID_GROUP_TRANSLUCENCY_ON")$(ui_enabled "$ID_GROUP_TRANSLUCENCY")"
 choose_look 27
-apple_check "27 enables them again"               "1 1"           "$(ui_enabled "$ID_BTN_COMPOSER") $(ui_enabled "$ID_LAYER_GLASS")"
+apple_check "27 enables them again"               "1 1"           "$(ui_enabled "$ID_BTN_COMPOSER") $(ui_enabled "$ID_LAYER_BLEND")"
 
 section "2. Background shows the settings of the look"
 open_linux_background

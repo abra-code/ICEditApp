@@ -13,11 +13,27 @@
       <stop offset="0" stop-color="#3da5ff" />
       <stop offset="1" stop-color="#0088ff" />
     </linearGradient>
+    <linearGradient id="fade-1-paint" gradientUnits="userSpaceOnUse" x1="0" y1="70.4" x2="0" y2="953.6">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="1" />
+      <stop offset="0.1" stop-color="#ffffff" stop-opacity="0.99275" />
+      <stop offset="0.2" stop-color="#ffffff" stop-opacity="0.972" />
+      <stop offset="0.3" stop-color="#ffffff" stop-opacity="0.93925" />
+      <stop offset="0.4" stop-color="#ffffff" stop-opacity="0.896" />
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.84375" />
+      <stop offset="0.6" stop-color="#ffffff" stop-opacity="0.784" />
+      <stop offset="0.7" stop-color="#ffffff" stop-opacity="0.71825" />
+      <stop offset="0.8" stop-color="#ffffff" stop-opacity="0.648" />
+      <stop offset="0.9" stop-color="#ffffff" stop-opacity="0.57475" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.5" />
+    </linearGradient>
+    <mask id="fade-1" maskUnits="userSpaceOnUse" x="-64" y="-64" width="1152" height="1152">
+      <rect x="-64" y="-64" width="1152" height="1152" fill="url(#fade-1-paint)" />
+    </mask>
   </defs>
   <rect id="tile-side" x="40" y="56" width="944" height="944" rx="189" fill="url(#side-fill)" />
   <rect id="tile-face" x="40" y="24" width="944" height="944" rx="189" fill="url(#face-fill)" />
   <g id="layers" transform="translate(40, 24) scale(0.921875)">
-    <g id="group-1">
+    <g id="group-1" mask="url(#fade-1)" opacity="0.999">
       <g id="layer-1" transform="translate(70.4, 70.4) scale(1.15)">
         <path d="M 384.00 563.70 L 680.99 332.93 L 747.19 281.85 L 384.00 0.00 L 20.81 281.85 L 87.01 332.93 Z M 384.00 667.74 L 87.01 435.07 L 20.81 486.15 L 384.00 768.00 L 747.19 486.15 L 680.99 435.07 Z" fill="url(#layer-1-gradient-1)" />
       </g>

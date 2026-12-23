@@ -68,11 +68,9 @@ elif row_type == TYPE_GROUP:
         set_value(ID_GROUP_SPECULAR, "true" if group.get("specular", True) else "false")
 
         # Translucency
-        translucency = group.get("translucency", {})
-        if translucency.get("enabled"):
-            set_value(ID_GROUP_TRANSLUCENCY, str(translucency.get("value", 1.0)))
-        else:
-            set_value(ID_GROUP_TRANSLUCENCY, "1.0")
+        translucent, amount = group_translucency(group)
+        set_value(ID_GROUP_TRANSLUCENCY_ON, "true" if translucent else "false")
+        set_value(ID_GROUP_TRANSLUCENCY, str(amount))
 
         # Shadow
         shadow = group.get("shadow", {})

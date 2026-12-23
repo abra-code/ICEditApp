@@ -609,7 +609,7 @@
                   ]
                 },
                 {
-                  "type:apple": "GroupBox",
+                  "type": "GroupBox",
                   "properties": { "title": "Effects" },
                   "children": [
                     {
@@ -621,7 +621,7 @@
                           "type": "Form",
                           "children": [
                             {
-                              "type:apple": "Toggle",
+                              "type": "Toggle",
                               "id": 317,
                               "properties": {
                                 "title": "Glass",
@@ -838,7 +838,7 @@
                       ]
                     },
                     {
-                      "type:apple": "GroupBox",
+                      "type": "GroupBox",
                       "properties": { "title": "Translucency" },
                       "children": [
                         {
@@ -850,13 +850,22 @@
                               "type": "Form",
                               "children": [
                                 {
+                                  "type": "Toggle",
+                                  "id": 343,
+                                  "properties": {
+                                    "title": "Translucent",
+                                    "isOn": true,
+                                    "actionID": "ICEdit.settings.apply"
+                                  }
+                                },
+                                {
                                   "type": "TextField",
                                   "id": 330,
                                   "properties": {
-                                    "title": "Opacity",
+                                    "title": "Amount",
                                     "format": "percent",
                                     "fractionLength": {"min": 0, "max": 2},
-                                    "value": 1.0,
+                                    "value": 0.3,
                                     "frame": { "maxWidth": 120.0 },
                                     "actionID": "ICEdit.settings.apply"
                                   }

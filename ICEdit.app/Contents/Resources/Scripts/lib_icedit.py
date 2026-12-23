@@ -147,7 +147,8 @@ ID_GROUP_VISIBLE = 339
 ID_GROUP_SCALE = 340
 ID_GROUP_SHIFT_X = 341
 ID_GROUP_SHIFT_Y = 342
-ID_GROUP_TRANSLUCENCY = 330
+ID_GROUP_TRANSLUCENCY = 330     # the amount
+ID_GROUP_TRANSLUCENCY_ON = 343
 ID_GROUP_SHADOW = 331
 ID_GROUP_SHADOW_OPACITY = 332
 
@@ -167,9 +168,9 @@ ID_LINUX_PANE = 503         # the background's settings in the Linux look
 
 # Settings that belong to Apple's rendering and change nothing in the Linux look.
 APPLE_ONLY_CONTROLS = (
-    ID_LAYER_BLEND, ID_LAYER_GLASS,
+    ID_LAYER_BLEND,
     ID_GROUP_BLEND, ID_GROUP_BLUR, ID_GROUP_LIGHTING, ID_GROUP_SPECULAR,
-    ID_GROUP_TRANSLUCENCY, ID_GROUP_SHADOW, ID_GROUP_SHADOW_OPACITY,
+    ID_GROUP_SHADOW, ID_GROUP_SHADOW_OPACITY,
 )
 
 # The views the window does not have here: on Linux, those "type:apple" in ICEdit.json.
@@ -378,6 +379,22 @@ def apply_look_to_controls():
         enable_view(view_id, apple)
     # Icon Composer deletes an icon's Linux settings when it saves.
     enable_view(ID_BTN_COMPOSER, apple)
+
+
+def group_translucency(group):
+    """(on, amount) of a group's translucency: how far it fades toward its bottom.
+    A group without the key fades by 0.3 in every look, and icedit draws one it cannot read the same."""
+    translucency = group.get("translucency")
+    if not isinstance(translucency, dict):
+        return True, 0.3
+    enabled, amount = translucency.get("enabled"), translucency.get("value")
+    if isinstance(amount, bool) or not isinstance(amount, (int, float)):
+        amount = None
+    if enabled is False:
+        return False, 0.5 if amount is None else max(0.0, min(1.0, float(amount)))
+    if enabled is not True or amount is None:
+        return True, 0.3
+    return True, max(0.0, min(1.0, float(amount)))
 
 
 def is_group_selected():

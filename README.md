@@ -136,7 +136,7 @@ Select **Background** in the Linux look to change:
 - **Fill** - the icon's own background, a solid color, an automatic gradient, or a gradient with two colors and a direction.
 - **Side** - the edge under the tile: a darker shade of the fill, or a color of its own.
 
-Layers are shared by all looks. Settings that belong to Apple's rendering (glass, blend mode, blur, lighting, shadow and so on) have no effect here, and their controls are disabled; when the icon uses something the flat SVG leaves out, a line under the preview names it.
+Layers are shared by all looks. A group fades toward its bottom by its **Translucency**, as in Apple's looks: at 100% nothing is left at the bottom. A group without the setting fades by 30%, which is Apple's default. Only a group with a **Glass** layer fades; turn Translucency or Glass off to keep it solid. Other settings that belong to Apple's rendering (blend mode, blur, lighting, shadow and so on) have no effect here, and their controls are disabled; when the icon uses something the flat SVG leaves out, a line under the preview names it.
 
 **File > Export Linux Icon (SVG)...** writes `{icon-name}.svg` to a folder. **File > Install Linux Icon in App...** adds the SVG to an app under the name in its `CFBundleIconFile`, beside the `.icns`, so the icon macOS shows does not change.
 
@@ -146,7 +146,7 @@ The background settings are kept in the icon as `linux.json`. **Icon Composer re
 
 ## ICEdit on Linux
 
-On Linux ICEdit has the Linux look only. It opens, edits and saves the same `.icon` files, and exports and installs the SVG. Icon Composer, Xcode and SF Symbols are Apple's, so what needs them is left out: the 26 and 27 looks, **Export Assets & icns**, **Install in App**, **Open in Icon Composer** and the SF Symbols picker. Settings that only Apple's looks draw, such as Glass and Shadow, are not shown and stay in the icon as they were.
+On Linux ICEdit has the Linux look only. It opens, edits and saves the same `.icon` files, and exports and installs the SVG. Icon Composer, Xcode and SF Symbols are Apple's, so what needs them is left out: the 26 and 27 looks, **Export Assets & icns**, **Install in App**, **Open in Icon Composer** and the SF Symbols picker. Settings that only Apple's looks draw, such as Blur and Shadow, are not shown and stay in the icon as they were.
 
 A `.icon` and an app are plain folders on Linux, so **Open** and **Install Linux Icon in App** ask for a folder.
 

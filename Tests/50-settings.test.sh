@@ -59,7 +59,7 @@ section "1c. Apply with nothing touched writes nothing in the group pane"
 # A group with no "shadow" key gives {}, which can never equal a two-key dict -
 # and the two values on the right are the pane's OWN defaults, pushed into the
 # controls by ICEdit.layer.select and handed straight back. Now compared field
-# by field against those same defaults, the way translucency already was a few
+# by field against those same defaults, the way translucency is a few
 # lines above it.
 open_sample > /dev/null
 select_group
@@ -296,16 +296,22 @@ omc_control "$ID_LAYER_VISIBLE" "true"
 omc_run ICEdit.settings.apply
 check "and shown again"                       ""            "$(icon_layer_key "$(work_icon)" Circle hidden)"
 
-if on_apple; then # the sections below need what only macOS has
-
-section "11. glass and blend mode"
+section "11. glass"
 open_sample > /dev/null
 select_layer Circle
 adopt_layer_controls
 omc_control "$ID_LAYER_GLASS" "false"
-omc_control "$ID_LAYER_BLEND" "multiply"
 omc_run ICEdit.settings.apply
 check "glass was turned off"                  "false"       "$(icon_layer_key "$(work_icon)" Circle glass)"
+
+if on_apple; then # the sections below need what only macOS has
+
+section "11b. blend mode"
+open_sample > /dev/null
+select_layer Circle
+adopt_layer_controls
+omc_control "$ID_LAYER_BLEND" "multiply"
+omc_run ICEdit.settings.apply
 check "and the blend mode written"            "multiply"    "$(icon_layer_key "$(work_icon)" Circle blend-mode)"
 
 section "12. the background's fill"
@@ -374,20 +380,39 @@ omc_run ICEdit.settings.apply
 check "opacity was clamped to the bottom"     "0.0"         "$(icon_group_key "$(work_icon)" 1 opacity)"
 apple_check "and blur to the top"                   "1.0"         "$(icon_group_key "$(work_icon)" 1 blur-material)"
 
+section "15b. a group's translucency"
+# Without the key the group fades by 0.3, so removing it would turn nothing off
+translucency_after() { # <on> <amount>
+    adopt_group_controls
+    omc_control "$ID_GROUP_TRANSLUCENCY_ON" "$1"
+    omc_control "$ID_GROUP_TRANSLUCENCY" "$2"
+    omc_run ICEdit.settings.apply
+    icon_group_key "$(work_icon)" 1 translucency
+}
+open_sample > /dev/null
+select_group
+check "turning it off keeps the amount"       '{"enabled":false,"value":0.3}' "$(translucency_after false 0.3)"
+select_group
+check "off is shown"                          "false 0.3" \
+    "$(ui_value "$ID_GROUP_TRANSLUCENCY_ON") $(ui_value "$ID_GROUP_TRANSLUCENCY")"
+check "the amount can change while off"       '{"enabled":false,"value":0.6}' "$(translucency_after false 0.6)"
+check "turning it on brings the amount back"  '{"enabled":true,"value":0.6}'  "$(translucency_after true 0.6)"
+check "100% is written, not removed"          '{"enabled":true,"value":1.0}'  "$(translucency_after true 1.0)"
+check "and so is 0%"                          '{"enabled":true,"value":0.0}'  "$(translucency_after true 0)"
+check "more than 100% is 100%"                '{"enabled":true,"value":1.0}'  "$(translucency_after true 7)"
+check "no number keeps the amount"            '{"enabled":true,"value":1.0}'  "$(translucency_after true abc)"
+
 if on_apple; then # the sections below need what only macOS has
 
-section "16. a group's lighting, specular and translucency"
+section "16. a group's lighting and specular"
 open_sample > /dev/null
 select_group
 adopt_group_controls
 omc_control "$ID_GROUP_LIGHTING" "combined"
 omc_control "$ID_GROUP_SPECULAR" "false"
-omc_control "$ID_GROUP_TRANSLUCENCY" "0.25"
 omc_run ICEdit.settings.apply
 check "lighting was written"                  "combined"    "$(icon_group_key "$(work_icon)" 1 lighting)"
 check "specular was turned off"               "false"       "$(icon_group_key "$(work_icon)" 1 specular)"
-check "and translucency was enabled with it"  '{"enabled":true,"value":0.25}' \
-                                                            "$(icon_group_key "$(work_icon)" 1 translucency)"
 
 section "17. a group's shadow"
 open_sample > /dev/null

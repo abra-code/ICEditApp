@@ -528,12 +528,13 @@ else
     fi
 
     # Sources in order of preference, as a LIST rather than a single choice. The repo copy is
-    # gated only by material_present (a size check), so it can perfectly well be the corrupt one -
-    # glyphsvg's own material/download.sh still curls straight into that directory with no staging
-    # and no timeouts, which is the very failure this script was written to eliminate on the bundle
-    # side. Falling through to the download costs 22 MB; failing there would strand every checkout
-    # sitting beside a poisoned glyphsvg. --refresh-material skips the repo leg entirely, since its
-    # whole point is to go to the upstream source rather than to a local copy of unknown age.
+    # gated only by material_present (a size check), so it can perfectly well be the corrupt one:
+    # a glyphsvg checkout older than its checked download script curled straight into that
+    # directory with no staging and no timeouts, which is the very failure this script was written
+    # to eliminate on the bundle side. Falling through to the download costs 22 MB; failing there
+    # would strand every checkout sitting beside a poisoned glyphsvg. --refresh-material skips the
+    # repo leg entirely, since its whole point is to go to the upstream source rather than to a
+    # local copy of unknown age.
     for _src in repo google; do
         if [ "$_src" = "repo" ] && [ "$_try_repo" = "no" ]; then
             continue
@@ -551,14 +552,16 @@ else
             # Google publishes the variable fonts with their variation axes in the filename; the
             # bracketed suffix has to be percent-encoded once for the raw.githubusercontent URL.
             # The timeouts are explicit: a black-holed connection would otherwise hang a signing
-            # workflow indefinitely instead of failing.
+            # workflow indefinitely instead of failing. --retry-all-errors goes with --retry:
+            # without it the system curl (8.14.1, measured) exits 0 for a 404, a refused
+            # connection or a cut-off transfer, so the "Download failed" branch never ran.
             BASE_URL="https://raw.githubusercontent.com/google/material-design-icons/master/variablefont"
             AXES="FILL,GRAD,opsz,wght"
             ENCODED_AXES="%5B${AXES//,/%2C}%5D"
             for _ext in codepoints ttf; do
                 _url="${BASE_URL}/MaterialSymbols${MATERIAL_STYLE}${ENCODED_AXES}.${_ext}"
                 echo "  Downloading MaterialSymbols${MATERIAL_STYLE}.${_ext} ..."
-                /usr/bin/curl -fgL --retry 3 --connect-timeout 30 --max-time 900 --show-error --progress-bar \
+                /usr/bin/curl -fgL --retry 3 --retry-all-errors --connect-timeout 30 --max-time 900 --show-error --progress-bar \
                     -o "$_staged/MaterialSymbols${MATERIAL_STYLE}.${_ext}" "$_url" \
                     || fail "Download failed: $_url"
             done
@@ -567,7 +570,7 @@ else
             # first brace on line 1, which handles both the guard-on-its-own-line and inline forms.
             echo "  Downloading $MATERIAL_METADATA ..."
             META_URL="https://fonts.google.com/metadata/icons?key=material_symbols&incomplete=true"
-            /usr/bin/curl -fgL --retry 3 --connect-timeout 30 --max-time 900 --show-error --progress-bar \
+            /usr/bin/curl -fgL --retry 3 --retry-all-errors --connect-timeout 30 --max-time 900 --show-error --progress-bar \
                 -o "$_staged/metadata.raw" "$META_URL" \
                 || fail "Download failed: $META_URL"
             LC_ALL=C /usr/bin/sed '1s/^[^{]*//' "$_staged/metadata.raw" > "$_staged/$MATERIAL_METADATA" \

@@ -24,13 +24,12 @@
 # broken is worse than one that never got sealed. Only the signature check and a re-launch of the
 # signed binaries happen afterwards.
 #
-# What is NOT here: thin_icedit.sh, which thins the embedded Python distribution. It acts on the
-# AppletBuilder-provided runtime rather than on this script's payload, and it has its own two-phase
-# plan/apply protocol with a committed plan file - not something to fold into a refresh. It does
-# have one dependency on this script, though: the plan is derived from ICEdit's own imports, and
-# the analyzer discovers Contents/Helpers/icedit/icedit as an entry point and reads the icon_editor
-# package beside it. An icedit update that pulls in a module the old package did not use means
-# re-running `./thin_icedit.sh plan` before the next apply.
+# What is NOT here: thinning the embedded Python. Only a release is thinned, by
+# Distribution/make-mac-release.sh, with the committed ICEdit.thinning-plan.json. That plan does
+# depend on this script, though: it is derived from ICEdit's own imports, and the analyzer discovers
+# Contents/Helpers/icedit/icedit as an entry point and reads the icon_editor package beside it. An
+# icedit update that pulls in a module the old package did not use means writing the plan again, with
+# `appletbuilder thin-python plan ICEdit.app`, before the next release.
 #
 # The .app bundle is auto-detected from this script's directory, or named with --app=PATH.
 

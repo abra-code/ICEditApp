@@ -239,9 +239,25 @@ The script refuses to overwrite files under `Contents/Helpers/icedit` that diffe
 
 Note that a normal run rewrites git-tracked files: `Contents/Helpers/glyphsvg/names.txt` and `sfmap.plist` every time, and `Contents/Helpers/icedit/*` under `--force-icedit`. Expect them in `git status` afterwards.
 
-`thin_icedit.sh` is separate and not run by `update_icedit.sh`. It thins the AppletBuilder-provided Python runtime rather than this script's payload, and it has its own two-phase `plan` / `apply` protocol with a committed plan file. The two do connect in one place: the plan is derived from ICEdit's own imports, and the analyzer treats `Contents/Helpers/icedit/icedit` as an entry point and reads the `icon_editor` package beside it. If an `icedit` update pulls in a module the old package did not use, re-run `./thin_icedit.sh plan` before the next `apply`.
+The development bundle keeps its whole Python. Only a release is thinned, by the committed `ICEdit.thinning-plan.json` (see [Making a macOS Release](#making-a-macos-release)).
 
 The test suite in `Tests/` covers the deployed payload from the app's side - the SF Symbols and Material Symbols pickers both assert their data is installed. Run it with `appletbuilder test ICEdit.app`.
+
+### Making a macOS Release
+
+```bash
+Distribution/make-mac-release.sh          # both architectures
+Distribution/make-mac-release.sh --help   # all options
+```
+
+The script builds `<version>/arm64/ICEdit.app` and `<version>/x86_64/ICEdit.app` in `../../Development-Distributions/ICEditApp-Distributions`, signed with the Developer ID in the keychain and tested, ready to notarize. The development bundle is not changed. The engine and Python come from AppletBuilder, and `glyphsvg` is built from the tag that the Linux release uses, `GLYPHSVG_TAG` in `.github/workflows/release.yml`. It stops when something the release is made from is not committed.
+
+`ICEdit.thinning-plan.json` lists the Python modules a release leaves out. Write it again and commit it when ICEdit or `icedit` imports something new, or when AppletBuilder has a new Python version, such as 3.16; the release script stops when the plan is for another version, or removes something ICEdit needs:
+
+```bash
+appletbuilder build ICEdit.app --update-python
+appletbuilder thin-python plan ICEdit.app
+```
 
 ### Linux
 

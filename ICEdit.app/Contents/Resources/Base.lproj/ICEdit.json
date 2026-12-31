@@ -6,6 +6,12 @@
       "minHeight": 700.0,
       "idealWidth": 1000.0,
       "idealHeight": 800.0
+    },
+    "frame:linux": {
+      "minWidth": 882.0,
+      "minHeight": 700.0,
+      "idealWidth": 1000.0,
+      "idealHeight": 800.0
     }
   },
   "children": [
@@ -155,6 +161,10 @@
               "minWidth": 300.0,
               "idealWidth": 400.0,
               "maxHeight": 10000.0
+            },
+            "frame:linux": {
+              "minWidth": 300.0,
+              "maxHeight": 10000.0
             }
           },
           "children": [
@@ -253,6 +263,11 @@
             "frame": {
               "minWidth": 250.0,
               "idealWidth": 280.0,
+              "maxWidth": 300.0,
+              "maxHeight": 10000.0
+            },
+            "frame:linux": {
+              "minWidth": 300.0,
               "maxWidth": 300.0,
               "maxHeight": 10000.0
             }

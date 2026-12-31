@@ -43,7 +43,7 @@
             ],
             "widths": [20, 20, 140, 30],
             "minWidths": [16, 16, 100, 16],
-            "widths:linux": [20, 20, 140, 44],
+            "widths:linux": [28, 28, 140, 44],
             "buttonStyle:linux": "borderless",
             "columnHeadersVisibility": "hidden",
             "actionID": "ICEdit.layer.select",
